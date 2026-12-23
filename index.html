@@ -40,6 +40,20 @@ tr.tot td.fx{z-index:3}
 #pop{position:fixed;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border:2px solid #1F4E78;padding:8px;width:min(260px,92vw)}
 #pop .list{max-height:50vh;overflow:auto;margin:6px 0}
 #pop label{display:block;padding:3px 0}
+/* Máy tính: chữ to, bảng trải hết chiều ngang */
+@media (min-width:900px) and (min-height:500px){
+  body{font-size:15px;padding:8px}
+  .bar{margin-bottom:6px}
+  button,.top button{padding:5px 14px}
+  .top{gap:6px}.top #ws{gap:5px}
+  #q{flex-basis:280px;padding:5px 8px}
+  .wrap{width:100%}
+  .strip{flex-wrap:wrap}
+  td{height:27px}
+  th{height:34px;font-size:13px;padding:3px}
+  tr.sep td{height:20px}
+  #detail{font-size:15px}
+}
 </style>
 </head>
 <body>
@@ -105,7 +119,9 @@ function draw(n,names,groups,cols,last){
   const widths=h.map((_,j)=>j<fixed.length?Math.max(38,chars(j)*8+10):W);
   const cg="<colgroup>"+widths.map(w=>`<col style="width:${w}px">`).join("")+"</colgroup>";
   $("t"+n).innerHTML=cg+out+"</tbody>";
-  $("t"+n).style.width=widths.reduce((a,b)=>a+b,0)+"px";
+  const sumW=widths.reduce((a,b)=>a+b,0);
+  // máy tính: phóng cột theo cỡ chữ và giãn đầy trang
+  $("t"+n).style.width=desk.matches?`max(${Math.round(sumW*1.25)}px, 100%)`:sumW+"px";
   D[n]={head,all,rows,h,fixed:fixed.length};
   stick(n);
 }
@@ -117,6 +133,10 @@ function stick(n){
     left+=th.offsetWidth;
   });
 }
+
+const desk=matchMedia("(min-width:900px) and (min-height:500px)");
+desk.addEventListener("change",()=>render());
+addEventListener("resize",()=>{if(D[view].fixed)stick(view)});
 
 function closeDetail(){$("detail").hidden=true;document.body.style.setProperty("--p","0px");document.body.style.paddingBottom="4px"}
 
