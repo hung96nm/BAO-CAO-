@@ -13,7 +13,7 @@ button.on{background:#9fd0ff;font-weight:bold;border-style:inset}
 input[type=search]{font:inherit;padding:2px 4px;border:1px solid #888}
 .strip{display:flex;gap:3px;overflow-x:auto;padding:1px 0 4px}
 .wrap{overflow:auto;max-height:calc(100vh - 8px - var(--p,0px));max-height:calc(100dvh - 8px - var(--p,0px));background:#fff;border:1px solid #888;width:fit-content;max-width:100%}
-table{border-collapse:separate;border-spacing:0}
+table{border-collapse:separate;border-spacing:0;table-layout:fixed}
 th,td{height:19px;padding:0 4px;text-align:center;white-space:nowrap;border-right:1px solid #d0d0d0;border-bottom:1px solid #d0d0d0;background:#fff}
 th{position:sticky;top:0;z-index:2;height:23px;background:#1F4E78;color:#fff;border-color:#fff;cursor:pointer}
 .fx{position:sticky;z-index:1}
@@ -27,6 +27,12 @@ th{width:1px;min-width:26px;padding:1px 2px;font-size:10px;line-height:1.1;white
 #detail{position:fixed;left:0;right:0;bottom:0;z-index:8;max-height:30vh;overflow:auto;background:#fffbe6;border-top:3px solid #8B4513;padding:5px 8px;font-size:13px;line-height:1.5}
 #close{float:right}
 [hidden]{display:none!important}
+tbody tr:not(.sep):not(.tot) td.fx{background:#EEF5FC}
+th{overflow-wrap:anywhere}
+td{overflow:hidden}
+tbody tr:not(.sep):not(.tot) td.line{background:#d9f2d9}
+tbody tr:not(.sep):not(.tot) td.cell{background:#5ed35e}
+tr.tot td.line{background:#DDEBF7}
 td.line{background:#d9f2d9}
 td.cell{background:#5ed35e}
 tr.tot td{position:sticky;bottom:0;z-index:2;background:#DDEBF7;font-weight:bold}
@@ -38,7 +44,7 @@ tr.tot td.fx{z-index:3}
 </head>
 <body>
 <div class="bar top"><b>Xưởng:</b><span id="ws" class="bar" style="margin:0"></span><input type="search" id="q" placeholder="Tìm kiếm..." aria-label="Tìm kiếm"></div>
-<div class="bar"><button id="b1" class="on">Bảng 1</button><button id="b2">Bảng 2</button></div>
+<div class="bar"><button id="b2">Tổng đơn</button><button id="b1" class="on">Số lượng theo quy cách</button></div>
 <div class="strip" id="strip"></div>
 <div class="wrap" id="w1"><table id="t1"></table></div>
 <div class="wrap" id="w2" hidden><table id="t2"></table></div>
@@ -85,14 +91,21 @@ function draw(n,names,groups,cols,last){
   const idx=head.map((_,j)=>j).filter(j=>keep[j]), h=idx.map(j=>head[j]);
   const fx=j=>j<fixed.length?' class="fx"':"";
   const tr=(v,cls,i)=>`<tr class="${cls}" data-i="${i}">${v.map((x,j)=>`<td${fx(j)}>${esc(x)}</td>`).join("")}</tr>`;
-  let out="<thead><tr>"+h.map((c,j)=>`<th${fx(j)} data-h="${esc(c)}">${esc(c)}${c in F[n]?" ▼":""}</th>`).join("")+"</tr></thead><tbody>";
+  let out="<thead><tr>"+h.map((c,j)=>`<th class="${j<fixed.length?"fx":"num"}" data-h="${esc(c)}">${esc(c).replace(/^(\d\d)-(\d\d)$/,"$1<br>$2")}${c in F[n]?" ▼":""}</th>`).join("")+"</tr></thead><tbody>";
   rows.forEach((r,i)=>{
     out+=tr(idx.map(j=>r.c[j]),"",i);
     if(!rows[i+1]||rows[i+1].ma!==r.ma) out+=tr(h.map(()=>""),"sep","");
   });
   if(rows.length) out+=tr(h.map((_,j)=>j===0?"TỔNG":j<fixed.length?"":num(rows.reduce((a,r)=>a+(+r.c[idx[j]]||0),0))||""),"tot",-1);
   else out+=`<tr><td colspan="${h.length}">Không có dữ liệu</td></tr>`;
-  $("t"+n).innerHTML=out+"</tbody>";
+  // cột số liệu rộng bằng nhau; cột cố định vừa theo chữ dài nhất
+  const chars=j=>Math.max(0,...rows.map(r=>String(r.c[idx[j]]).length));
+  const sums=rows.length?h.map((_,j)=>j<fixed.length?0:String(num(rows.reduce((a,r)=>a+(+r.c[idx[j]]||0),0))).length):[0];
+  const W=Math.max(36,Math.max(...sums)*7+8);
+  const widths=h.map((_,j)=>j<fixed.length?Math.max(38,chars(j)*8+10):W);
+  const cg="<colgroup>"+widths.map(w=>`<col style="width:${w}px">`).join("")+"</colgroup>";
+  $("t"+n).innerHTML=cg+out+"</tbody>";
+  $("t"+n).style.width=widths.reduce((a,b)=>a+b,0)+"px";
   D[n]={head,all,rows,h,fixed:fixed.length};
   stick(n);
 }
