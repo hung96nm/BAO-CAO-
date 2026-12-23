@@ -18,8 +18,12 @@ th,td{height:19px;padding:0 4px;text-align:center;white-space:nowrap;border-righ
 th{position:sticky;top:0;z-index:2;height:23px;background:#1F4E78;color:#fff;border-color:#fff;cursor:pointer}
 .fx{position:sticky;z-index:1}
 th.fx{z-index:4}
-tr.end td{border-bottom:3px solid #8B4513}
-#q{margin-left:auto;width:180px;max-width:100%}
+tr.sep td{height:14px;padding:0;background:#fff;border-right-color:#fff}
+th{width:1px;min-width:26px;padding:1px 2px;font-size:10px;line-height:1.1;white-space:normal}
+.top{flex-wrap:nowrap;gap:3px}
+.top #ws{flex-wrap:nowrap;gap:2px}
+.top button{padding:2px 6px}
+#q{margin-left:auto;flex:0 1 160px;min-width:0;width:0}
 #detail{position:fixed;left:0;right:0;bottom:0;z-index:8;max-height:30vh;overflow:auto;background:#fffbe6;border-top:3px solid #8B4513;padding:5px 8px;font-size:13px;line-height:1.5}
 #close{float:right}
 [hidden]{display:none!important}
@@ -33,7 +37,7 @@ tr.tot td.fx{z-index:3}
 </style>
 </head>
 <body>
-<div class="bar"><b>Xưởng:</b><span id="ws" class="bar" style="margin:0"></span><input type="search" id="q" placeholder="Tìm kiếm..." aria-label="Tìm kiếm"><button id="clear">Xóa lọc</button></div>
+<div class="bar top"><b>Xưởng:</b><span id="ws" class="bar" style="margin:0"></span><input type="search" id="q" placeholder="Tìm kiếm..." aria-label="Tìm kiếm"></div>
 <div class="bar"><button id="b1" class="on">Bảng 1</button><button id="b2">Bảng 2</button></div>
 <div class="strip" id="strip"></div>
 <div class="wrap" id="w1"><table id="t1"></table></div>
@@ -82,7 +86,10 @@ function draw(n,names,groups,cols,last){
   const fx=j=>j<fixed.length?' class="fx"':"";
   const tr=(v,cls,i)=>`<tr class="${cls}" data-i="${i}">${v.map((x,j)=>`<td${fx(j)}>${esc(x)}</td>`).join("")}</tr>`;
   let out="<thead><tr>"+h.map((c,j)=>`<th${fx(j)} data-h="${esc(c)}">${esc(c)}${c in F[n]?" ▼":""}</th>`).join("")+"</tr></thead><tbody>";
-  rows.forEach((r,i)=>out+=tr(idx.map(j=>r.c[j]),!rows[i+1]||rows[i+1].ma!==r.ma?"end":"",i));
+  rows.forEach((r,i)=>{
+    out+=tr(idx.map(j=>r.c[j]),"",i);
+    if(!rows[i+1]||rows[i+1].ma!==r.ma) out+=tr(h.map(()=>""),"sep","");
+  });
   if(rows.length) out+=tr(h.map((_,j)=>j===0?"TỔNG":j<fixed.length?"":num(rows.reduce((a,r)=>a+(+r.c[idx[j]]||0),0))||""),"tot",-1);
   else out+=`<tr><td colspan="${h.length}">Không có dữ liệu</td></tr>`;
   $("t"+n).innerHTML=out+"</tbody>";
@@ -170,7 +177,6 @@ document.addEventListener("click",e=>{
   if(b.dataset.day!==undefined){day=b.dataset.day;render()}
 });
 $("q").oninput=render;
-$("clear").onclick=()=>{$("q").value="";F={1:{},2:{}};render()};
 
 fetch("data.json?v="+Date.now(),{cache:"no-store"})
   .then(r=>{if(!r.ok) throw Error("HTTP "+r.status);return r.json()})
