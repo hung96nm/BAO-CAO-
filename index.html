@@ -1,48 +1,443 @@
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<style>
-  .table-wrap {
-    width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-  }
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo Cáo Đơn Hàng</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --sticky-col: #f8fafc;
+      --head-bg: #eef2f6;
+      --accent: #0f766e;
+      --accent-soft: #ccfbf1;
+      --danger-bg: #fef2f2;
+      --danger-text: #991b1b;
+    }
 
-  table {
-    width: max-content;
-    min-width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-  }
+    * {
+      box-sizing: border-box;
+    }
 
-  th, td {
-    padding: 8px 10px;
-    white-space: nowrap;
-    border-bottom: 1px solid #e5e7eb;
-    border-right: 1px solid #f1f5f9;
-    background: #ffffff;
-  }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 14px;
+      -webkit-text-size-adjust: 100%;
+    }
 
-  /* Ghim cột 1 (cột chính) */
-  th:first-child,
-  td:first-child {
-    position: sticky;
-    left: 0;
-    z-index: 2;
-    background: #f8fafc;
-    box-shadow: 2px 0 5px rgba(0, 0, 0, 0.06);
-  }
+    .page {
+      max-width: 100%;
+      padding: 12px;
+    }
 
-  /* Hàng tiêu đề dính cả khi cuộn dọc */
-  thead th {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    background: #f1f5f9;
-  }
+    .header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
 
-  /* Ô góc trên cùng bên trái nằm trên cả cột sticky và hàng sticky */
-  thead th:first-child {
-    z-index: 4;
-  }
-</style>
+    .title-wrap h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.25;
+    }
+
+    .meta {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      width: 100%;
+    }
+
+    @media (min-width: 720px) {
+      .controls {
+        width: auto;
+      }
+      .page {
+        padding: 16px;
+      }
+    }
+
+    .search-input {
+      flex: 1 1 200px;
+      min-width: 180px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .btn {
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:active {
+      transform: scale(0.99);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .notice {
+      display: none;
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border: 1px solid #fecaca;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .table-wrap {
+      width: 100%;
+      max-height: 76dvh;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+
+    table {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+
+    th, td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid #f1f5f9;
+      white-space: nowrap;
+      vertical-align: middle;
+      background: var(--card);
+    }
+
+    tbody tr:hover td {
+      background: #f8fafc;
+    }
+
+    /* Hàng tiêu đề dính khi cuộn dọc */
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      background: var(--head-bg);
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Cột đầu dính khi cuộn ngang */
+    th:first-child,
+    td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background: var(--sticky-col);
+      box-shadow: 2px 0 6px rgba(15, 23, 42, 0.08);
+      font-weight: 600;
+    }
+
+    tbody tr:hover td:first-child {
+      background: #eef2f6;
+    }
+
+    /* Ô góc trên cùng bên trái nằm trên cả cột sticky và hàng sticky */
+    thead th:first-child {
+      z-index: 4;
+      background: #e2e8f0;
+    }
+
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .empty {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="header">
+      <div class="title-wrap">
+        <h1>Báo Cáo Đơn Hàng</h1>
+        <div class="meta" id="metaText">Đang tải dữ liệu...</div>
+      </div>
+
+      <div class="controls">
+        <span class="badge" id="countBadge">0 dòng</span>
+        <input id="searchInput" class="search-input" type="search" placeholder="Tìm nhanh mã đơn, khách hàng..." />
+        <button id="reloadBtn" class="btn btn-primary" type="button">Tải lại</button>
+      </div>
+    </div>
+
+    <div id="noticeBox" class="notice"></div>
+
+    <div class="table-wrap">
+      <table id="reportTable">
+        <thead id="tableHead"></thead>
+        <tbody id="tableBody">
+          <tr><td class="empty">Đang đọc data.json...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      columns: [],
+      rows: [],
+      filtered: [],
+      sortCol: null,
+      sortAsc: true
+    };
+
+    const metaText = document.getElementById("metaText");
+    const countBadge = document.getElementById("countBadge");
+    const searchInput = document.getElementById("searchInput");
+    const reloadBtn = document.getElementById("reloadBtn");
+    const noticeBox = document.getElementById("noticeBox");
+    const tableHead = document.getElementById("tableHead");
+    const tableBody = document.getElementById("tableBody");
+
+    function showNotice(msg) {
+      noticeBox.innerHTML = msg;
+      noticeBox.style.display = "block";
+    }
+
+    function hideNotice() {
+      noticeBox.style.display = "none";
+      noticeBox.innerHTML = "";
+    }
+
+    function normalizeData(raw) {
+      let updatedAt = raw?.updated_at || raw?.exported_at || raw?.generated_at || "";
+      let list = raw;
+
+      if (raw && !Array.isArray(raw)) {
+        list = raw.data || raw.rows || raw.items || raw.records || raw.orders || [];
+      }
+
+      if (!Array.isArray(list) || list.length === 0) {
+        return { columns: [], rows: [], updatedAt };
+      }
+
+      // Trường hợp mảng 2 chiều: [ ["Cột 1", "Cột 2"], ["A", "B"] ]
+      if (Array.isArray(list[0])) {
+        const columns = list[0].map((c, i) => String(c ?? `Cột ${i + 1}`));
+        const rows = list.slice(1).map(r => {
+          const obj = {};
+          columns.forEach((col, i) => { obj[col] = r[i] ?? ""; });
+          return obj;
+        });
+        return { columns, rows, updatedAt };
+      }
+
+      // Trường hợp mảng object: [ { "Mã đơn": "DH01", ... } ]
+      const colSet = new Set();
+      list.forEach(item => {
+        if (item && typeof item === "object") {
+          Object.keys(item).forEach(k => colSet.add(k));
+        }
+      });
+
+      return {
+        columns: Array.from(colSet),
+        rows: list,
+        updatedAt
+      };
+    }
+
+    function isNumericValue(v) {
+      if (typeof v === "number") return !Number.isNaN(v);
+      if (typeof v !== "string") return false;
+      const cleaned = v.replace(/[₫,\s]/g, "");
+      return cleaned !== "" && !Number.isNaN(Number(cleaned));
+    }
+
+    function formatCell(v) {
+      if (v === null || v === undefined) return "";
+      if (typeof v === "object") return JSON.stringify(v);
+      return String(v);
+    }
+
+    function render() {
+      const { columns, filtered, sortCol, sortAsc } = state;
+
+      if (!columns.length) {
+        tableHead.innerHTML = "";
+        tableBody.innerHTML = `<tr><td class="empty">Không có dữ liệu bảng trong data.json</td></tr>`;
+        countBadge.textContent = "0 dòng";
+        return;
+      }
+
+      const arrow = (col) => col === sortCol ? (sortAsc ? " ▲" : " ▼") : "";
+      tableHead.innerHTML = `<tr>${
+        columns.map(col => `<th data-col="${encodeURIComponent(col)}">${escapeHtml(col)}${arrow(col)}</th>`).join("")
+      }</tr>`;
+
+      tableHead.querySelectorAll("th").forEach(th => {
+        th.addEventListener("click", () => {
+          const col = decodeURIComponent(th.dataset.col);
+          if (state.sortCol === col) {
+            state.sortAsc = !state.sortAsc;
+          } else {
+            state.sortCol = col;
+            state.sortAsc = true;
+          }
+          applyFilterAndSort();
+        });
+      });
+
+      if (!filtered.length) {
+        tableBody.innerHTML = `<tr><td class="empty" colspan="${columns.length}">Không tìm thấy dòng phù hợp</td></tr>`;
+        countBadge.textContent = "0 dòng";
+        return;
+      }
+
+      const html = filtered.map(row => {
+        const cells = columns.map((col, idx) => {
+          const val = row[col];
+          const text = formatCell(val);
+          const numClass = idx > 0 && isNumericValue(val) ? "num" : "";
+          return `<td class="${numClass}">${escapeHtml(text)}</td>`;
+        }).join("");
+        return `<tr>${cells}</tr>`;
+      }).join("");
+
+      tableBody.innerHTML = html;
+      countBadge.textContent = `${filtered.length} / ${state.rows.length} dòng`;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function applyFilterAndSort() {
+      const q = searchInput.value.trim().toLowerCase();
+      let list = state.rows;
+
+      if (q) {
+        list = list.filter(row =>
+          state.columns.some(col => formatCell(row[col]).toLowerCase().includes(q))
+        );
+      }
+
+      if (state.sortCol) {
+        const col = state.sortCol;
+        const dir = state.sortAsc ? 1 : -1;
+        list = [...list].sort((a, b) => {
+          const va = a[col];
+          const vb = b[col];
+          if (isNumericValue(va) && isNumericValue(vb)) {
+            const na = Number(String(va).replace(/[₫,\s]/g, ""));
+            const nb = Number(String(vb).replace(/[₫,\s]/g, ""));
+            return (na - nb) * dir;
+          }
+          return formatCell(va).localeCompare(formatCell(vb), "vi", { sensitivity: "base" }) * dir;
+        });
+      }
+
+      state.filtered = list;
+      render();
+    }
+
+    async function loadData() {
+      hideNotice();
+      metaText.textContent = "Đang đồng bộ data.json...";
+
+      if (location.protocol === "file:") {
+        showNotice(
+          "Bạn đang mở trực tiếp file từ máy (<code>file://</code>) nên trình duyệt chặn đọc <code>data.json</code>. " +
+          "Hãy đẩy lên GitHub Pages bằng file <code>.bat</code> rồi mở qua link web, hoặc chạy local server."
+        );
+      }
+
+      try {
+        const res = await fetch(`./data.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+        const parsed = normalizeData(raw);
+
+        state.columns = parsed.columns;
+        state.rows = parsed.rows;
+        applyFilterAndSort();
+
+        const timeLabel = parsed.updatedAt ? `Cập nhật: ${parsed.updatedAt}` : "Đã tải data.json";
+        metaText.textContent = `${timeLabel} • Kéo ngang để xem thêm, cột đầu luôn giữ nguyên`;
+      } catch (err) {
+        metaText.textContent = "Không đọc được data.json";
+        tableBody.innerHTML = `<tr><td class="empty">Lỗi tải dữ liệu (${escapeHtml(err.message)})</td></tr>`;
+        if (location.protocol !== "file:") {
+          showNotice(`Không tải được <code>data.json</code>: ${escapeHtml(err.message)}. Kiểm tra lại file <code>data.json</code> trong thư mục <code>web_report</code>.`);
+        }
+      }
+    }
+
+    searchInput.addEventListener("input", applyFilterAndSort);
+    reloadBtn.addEventListener("click", loadData);
+    loadData();
+  </script>
+</body>
+</html>
