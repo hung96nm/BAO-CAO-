@@ -2,180 +2,205 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Báo Cáo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo Cáo Xưởng</title>
   <style>
     * { box-sizing: border-box; }
+
     html, body {
       margin: 0;
       padding: 0;
-      background: #f3f5f8;
-      color: #0f172a;
+      background: #f5f6f8;
+      color: #111827;
       font-family: Arial, Helvetica, sans-serif;
-      font-size: 14px;
+      font-size: 13px;
     }
+
     .wrap {
       padding: 10px;
     }
-    .top {
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
+
+    /* Thanh xưởng + 1 ô tìm kiếm chung */
+    .toolbar {
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 12px;
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
       justify-content: space-between;
     }
-    .top h1 {
-      margin: 0;
-      font-size: 16px;
-    }
-    .sub {
-      font-size: 12px;
-      color: #475569;
-      margin-top: 2px;
-    }
-    .bar {
+
+    .workshop-bar {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      width: 100%;
+      align-items: center;
     }
-    @media (min-width: 700px) {
-      .bar { width: auto; }
-    }
-    select, input, button {
-      height: 36px;
-      padding: 0 10px;
-      border: 1px solid #94a3b8;
-      border-radius: 6px;
-      background: #fff;
+
+    .ws-btn {
+      padding: 6px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      background: #f8fafc;
       color: #0f172a;
       font-size: 13px;
-    }
-    input { flex: 1 1 160px; }
-    button {
-      background: #0f766e;
-      border-color: #0f766e;
-      color: #fff;
-      font-weight: 700;
+      font-weight: 600;
       cursor: pointer;
     }
-    .err {
-      display: none;
-      background: #fef2f2;
-      color: #991b1b;
-      border: 1px solid #fca5a5;
-      border-radius: 8px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
-      font-size: 13px;
-    }
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .card {
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 8px 10px;
-    }
-    .card .k { font-size: 11px; color: #64748b; }
-    .card .v { font-size: 15px; font-weight: 700; margin-top: 2px; }
 
-    /* Cuộn ngang mượt + giữ cột 1 và dòng tiêu đề */
-    .table-box {
+    .ws-btn.active {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+
+    .search-wrap {
+      flex: 1 1 220px;
+      max-width: 360px;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid #94a3b8;
+      border-radius: 4px;
+      font-size: 13px;
+      background: #ffffff;
+      color: #111827;
+    }
+
+    .section {
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0 0 6px 2px;
+      color: #1f2937;
+    }
+
+    /* Bảng kiểu cũ, trượt ngang mượt */
+    .table-scroll {
       width: 100%;
       overflow-x: auto;
-      overflow-y: visible;
       -webkit-overflow-scrolling: touch;
-      background: #fff;
+      background: #ffffff;
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
+      border-radius: 4px;
     }
+
     table {
-      border-collapse: separate;
-      border-spacing: 0;
       width: max-content;
       min-width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
     }
+
     th, td {
-      padding: 8px 10px;
-      border-bottom: 1px solid #e2e8f0;
-      border-right: 1px solid #f1f5f9;
+      padding: 7px 10px;
+      border-bottom: 1px solid #e5e7eb;
+      border-right: 1px solid #e5e7eb;
       white-space: nowrap;
-      background: #fff;
+      background: #ffffff;
+      text-align: left;
     }
+
     thead th {
       position: sticky;
       top: 0;
-      z-index: 3;
-      background: #e2e8f0;
+      z-index: 2;
+      background: #e5e7eb;
       font-weight: 700;
-      text-align: left;
     }
-    th:first-child, td:first-child {
+
+    /* Cột Mã quy cách cố định khi trượt sang trái */
+    th.sticky-spec,
+    td.sticky-spec {
       position: sticky;
       left: 0;
-      z-index: 2;
-      background: #f8fafc;
-      box-shadow: 2px 0 5px rgba(0,0,0,0.08);
+      z-index: 3;
+      background: #f1f5f9;
+      box-shadow: 2px 0 4px rgba(0, 0, 0, 0.08);
       font-weight: 700;
     }
-    thead th:first-child {
+
+    thead th.sticky-spec {
       z-index: 4;
       background: #cbd5e1;
     }
+
+    tbody tr:hover td {
+      background: #f9fafb;
+    }
+
+    tbody tr:hover td.sticky-spec {
+      background: #e2e8f0;
+    }
+
     .empty {
-      padding: 24px;
+      padding: 18px;
       text-align: center;
-      color: #64748b;
+      color: #6b7280;
+    }
+
+    .status {
+      font-size: 12px;
+      color: #4b5563;
+      margin-bottom: 8px;
     }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="top">
-      <div>
-        <h1>Báo Cáo</h1>
-        <div class="sub" id="statusText">Đang tải data.json...</div>
+    <div class="toolbar">
+      <div id="workshopBar" class="workshop-bar">
+        <button class="ws-btn active" data-ws="__ALL__" type="button">Tất cả</button>
       </div>
-      <div class="bar">
-        <select id="sectionSelect" style="display:none;"></select>
-        <input id="searchBox" type="search" placeholder="Tìm nhanh..." />
-        <button id="reloadBtn" type="button">Tải lại</button>
+      <div class="search-wrap">
+        <input id="globalSearch" class="search-input" type="search" placeholder="Tìm kiếm chung..." />
       </div>
     </div>
 
-    <div id="errBox" class="err"></div>
-    <div id="cardsBox" class="cards"></div>
+    <div id="statusText" class="status">Đang tải data.json...</div>
 
-    <div class="table-box">
-      <table>
-        <thead id="thead"></thead>
-        <tbody id="tbody"><tr><td class="empty">Đang tải...</td></tr></tbody>
-      </table>
+    <div class="section">
+      <div class="section-title">Bảng 1</div>
+      <div class="table-scroll">
+        <table>
+          <thead id="head1"></thead>
+          <tbody id="body1"><tr><td class="empty">Đang tải...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Bảng 2</div>
+      <div class="table-scroll">
+        <table>
+          <thead id="head2"></thead>
+          <tbody id="body2"><tr><td class="empty">Đang tải...</td></tr></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
   <script>
+    const workshopBar = document.getElementById("workshopBar");
+    const globalSearch = document.getElementById("globalSearch");
     const statusText = document.getElementById("statusText");
-    const sectionSelect = document.getElementById("sectionSelect");
-    const searchBox = document.getElementById("searchBox");
-    const reloadBtn = document.getElementById("reloadBtn");
-    const errBox = document.getElementById("errBox");
-    const cardsBox = document.getElementById("cardsBox");
-    const thead = document.getElementById("thead");
-    const tbody = document.getElementById("tbody");
 
-    let sections = [];
-    let currentSection = null;
+    let selectedWorkshop = "__ALL__";
+    let table1 = { cols: [], rows: [] };
+    let table2 = { cols: [], rows: [] };
+
+    const WORKSHOP_KEYS = ["xưởng", "xuong", "workshop", "factory", "tên xưởng", "ten_xuong", "nhà máy"];
+    const SPEC_KEYS = ["mã quy cách", "ma quy cach", "ma_quy_cach", "quy cách", "quy_cach"];
 
     function esc(v) {
       return String(v ?? "")
@@ -185,125 +210,164 @@
         .replace(/"/g, "&quot;");
     }
 
-    function showErr(msg) {
-      errBox.innerHTML = msg;
-      errBox.style.display = "block";
+    function isEmptyValue(v) {
+      if (v === null || v === undefined) return true;
+      const s = String(v).trim();
+      return s === "" || s === "-" || s === "0" || s === "0.0" || /^0([.,]0+)?$/.test(s);
     }
 
-    function extractSections(raw) {
-      const found = [];
+    function toTable(rawList) {
+      if (!Array.isArray(rawList) || rawList.length === 0) return { cols: [], rows: [] };
+      if (Array.isArray(rawList[0])) {
+        const cols = rawList[0].map((c, i) => String(c ?? `Cột ${i + 1}`));
+        const rows = rawList.slice(1).map(r => {
+          const obj = {};
+          cols.forEach((c, i) => { obj[c] = r[i] ?? ""; });
+          return obj;
+        });
+        return { cols, rows };
+      }
+      const set = new Set();
+      rawList.forEach(item => {
+        if (item && typeof item === "object") Object.keys(item).forEach(k => set.add(k));
+      });
+      return { cols: Array.from(set), rows: rawList };
+    }
 
-      function walk(node, path) {
-        if (Array.isArray(node)) {
-          if (node.length === 0) return;
-          if (Array.isArray(node[0])) {
-            const cols = node[0].map((c, i) => String(c ?? `Cột ${i + 1}`));
-            const rows = node.slice(1).map(r => {
-              const o = {};
-              cols.forEach((c, i) => { o[c] = r[i] ?? ""; });
-              return o;
-            });
-            found.push({ name: path || "Bảng", cols, rows });
-          } else if (typeof node[0] === "object" && node[0] !== null) {
-            const colSet = new Set();
-            node.forEach(item => Object.keys(item || {}).forEach(k => colSet.add(k)));
-            found.push({ name: path || "Danh sách", cols: Array.from(colSet), rows: node });
-          }
-          return;
-        }
-        if (node && typeof node === "object") {
-          for (const [k, v] of Object.entries(node)) {
-            walk(v, path ? `${path} / ${k}` : k);
-          }
-        }
+    function findWorkshopKey(cols) {
+      const lower = cols.map(c => [c, c.toLowerCase().trim()]);
+      for (const key of WORKSHOP_KEYS) {
+        const hit = lower.find(([, l]) => l === key || l.includes(key));
+        if (hit) return hit[0];
+      }
+      return null;
+    }
+
+    function findSpecCol(cols) {
+      const lower = cols.map(c => [c, c.toLowerCase().trim()]);
+      for (const key of SPEC_KEYS) {
+        const hit = lower.find(([, l]) => l === key || l.includes(key));
+        if (hit) return hit[0];
+      }
+      return cols[0] || null;
+    }
+
+    function getRowWorkshop(row, cols) {
+      const k = findWorkshopKey(cols);
+      return k ? String(row[k] ?? "").trim() : "";
+    }
+
+    function collectWorkshops() {
+      const names = new Set();
+      [table1, table2].forEach(t => {
+        t.rows.forEach(r => {
+          const ws = getRowWorkshop(r, t.cols);
+          if (ws) names.add(ws);
+        });
+      });
+
+      const list = Array.from(names);
+      workshopBar.innerHTML = `<button class="ws-btn ${selectedWorkshop === "__ALL__" ? "active" : ""}" data-ws="__ALL__" type="button">Tất cả</button>` +
+        list.map(ws => `<button class="ws-btn ${selectedWorkshop === ws ? "active" : ""}" data-ws="${esc(ws)}" type="button">${esc(ws)}</button>`).join("");
+
+      workshopBar.querySelectorAll(".ws-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectedWorkshop = btn.dataset.ws;
+          workshopBar.querySelectorAll(".ws-btn").forEach(b => b.classList.toggle("active", b === btn));
+          renderAll();
+        });
+      });
+    }
+
+    function renderTable(table, headEl, bodyEl, label) {
+      const q = globalSearch.value.trim().toLowerCase();
+      const wsKey = findWorkshopKey(table.cols);
+      const specCol = findSpecCol(table.cols);
+
+      let rows = table.rows.filter(row => {
+        const wsOk = selectedWorkshop === "__ALL__" || !wsKey || String(row[wsKey] ?? "").trim() === selectedWorkshop;
+        if (!wsOk) return false;
+        if (!q) return true;
+        return table.cols.some(c => String(row[c] ?? "").toLowerCase().includes(q));
+      });
+
+      // Khi bấm chọn xưởng: ẩn các cột không có số liệu (luôn giữ Mã quy cách)
+      let visibleCols = table.cols;
+      if (selectedWorkshop !== "__ALL__" && rows.length > 0) {
+        visibleCols = table.cols.filter(col => {
+          if (col === specCol) return true;
+          return rows.some(r => !isEmptyValue(r[col]));
+        });
       }
 
-      walk(raw, "");
-      return found;
-    }
+      if (!visibleCols.length) {
+        headEl.innerHTML = "";
+        bodyEl.innerHTML = `<tr><td class="empty">${label}: Không có dữ liệu</td></tr>`;
+        return 0;
+      }
 
-    function renderCards(raw) {
-      cardsBox.innerHTML = "";
-      if (!raw || typeof raw !== "object" || Array.isArray(raw)) return;
-      const entries = Object.entries(raw).filter(([, v]) =>
-        typeof v === "string" || typeof v === "number" || typeof v === "boolean"
-      ).slice(0, 6);
+      headEl.innerHTML = `<tr>${
+        visibleCols.map(col => {
+          const cls = col === specCol ? ' class="sticky-spec"' : "";
+          return `<th${cls}>${esc(col)}</th>`;
+        }).join("")
+      }</tr>`;
 
-      cardsBox.innerHTML = entries.map(([k, v]) => `
-        <div class="card">
-          <div class="k">${esc(k)}</div>
-          <div class="v">${esc(v)}</div>
-        </div>
+      if (!rows.length) {
+        bodyEl.innerHTML = `<tr><td class="empty" colspan="${visibleCols.length}">Không có dòng khớp</td></tr>`;
+        return 0;
+      }
+
+      bodyEl.innerHTML = rows.map(row => `
+        <tr>${
+          visibleCols.map(col => {
+            const val = row[col];
+            const txt = typeof val === "object" && val !== null ? JSON.stringify(val) : String(val ?? "");
+            const cls = col === specCol ? ' class="sticky-spec"' : "";
+            return `<td${cls}>${esc(txt)}</td>`;
+          }).join("")
+        }</tr>
       `).join("");
+
+      return rows.length;
     }
 
-    function renderTable() {
-      if (!currentSection) {
-        thead.innerHTML = "";
-        tbody.innerHTML = `<tr><td class="empty">Không tìm thấy bảng dữ liệu trong data.json</td></tr>`;
-        return;
-      }
-
-      const q = searchBox.value.trim().toLowerCase();
-      const { cols, rows } = currentSection;
-      const filtered = q
-        ? rows.filter(r => cols.some(c => String(r[c] ?? "").toLowerCase().includes(q)))
-        : rows;
-
-      thead.innerHTML = `<tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr>`;
-      if (!filtered.length) {
-        tbody.innerHTML = `<tr><td class="empty" colspan="${cols.length || 1}">Không có dòng khớp</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = filtered.map(r => `
-        <tr>${cols.map(c => {
-          const val = r[c];
-          const txt = typeof val === "object" && val !== null ? JSON.stringify(val) : String(val ?? "");
-          return `<td>${esc(txt)}</td>`;
-        }).join("")}</tr>
-      `).join("");
-
-      statusText.textContent = `${currentSection.name}: ${filtered.length}/${rows.length} dòng`;
+    function renderAll() {
+      const c1 = renderTable(table1, document.getElementById("head1"), document.getElementById("body1"), "Bảng 1");
+      const c2 = renderTable(table2, document.getElementById("head2"), document.getElementById("body2"), "Bảng 2");
+      const wsLabel = selectedWorkshop === "__ALL__" ? "Tất cả xưởng" : selectedWorkshop;
+      statusText.textContent = `${wsLabel} • Bảng 1: ${c1} dòng • Bảng 2: ${c2} dòng`;
     }
 
-    async function load() {
-      errBox.style.display = "none";
-      if (location.protocol === "file:") {
-        showErr("Đang mở trực tiếp file từ máy (file://) nên không đọc được data.json. Hãy chạy file .bat rồi mở link GitHub Pages.");
+    function extractTwoTables(raw) {
+      if (raw && !Array.isArray(raw)) {
+        const t1 = raw.table1 || raw.bang1 || raw.sheet1 || raw.data || raw.rows || raw.items || [];
+        const t2 = raw.table2 || raw.bang2 || raw.sheet2 || raw.detail || raw.details || [];
+        return [toTable(t1), toTable(t2)];
       }
+      if (Array.isArray(raw)) {
+        return [toTable(raw), { cols: [], rows: [] }];
+      }
+      return [{ cols: [], rows: [] }, { cols: [], rows: [] }];
+    }
+
+    async function loadData() {
       try {
         const res = await fetch(`./data.json?v=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const raw = await res.json();
-        renderCards(raw);
-        sections = extractSections(raw);
-
-        if (sections.length > 1) {
-          sectionSelect.style.display = "inline-block";
-          sectionSelect.innerHTML = sections.map((s, i) => `<option value="${i}">${esc(s.name)}</option>`).join("");
-          currentSection = sections[0];
-        } else {
-          sectionSelect.style.display = "none";
-          currentSection = sections[0] || null;
-        }
-        renderTable();
-      } catch (e) {
-        statusText.textContent = "Lỗi đọc data.json";
-        tbody.innerHTML = `<tr><td class="empty">${esc(e.message)}</td></tr>`;
-        if (location.protocol !== "file:") {
-          showErr(`Không tải được data.json: ${esc(e.message)}`);
-        }
+        [table1, table2] = extractTwoTables(raw);
+        collectWorkshops();
+        renderAll();
+      } catch (err) {
+        statusText.textContent = `Lỗi tải data.json: ${err.message}`;
+        document.getElementById("body1").innerHTML = `<tr><td class="empty">Không đọc được data.json</td></tr>`;
+        document.getElementById("body2").innerHTML = `<tr><td class="empty">Không đọc được data.json</td></tr>`;
       }
     }
 
-    sectionSelect.addEventListener("change", () => {
-      currentSection = sections[Number(sectionSelect.value)] || null;
-      renderTable();
-    });
-    searchBox.addEventListener("input", renderTable);
-    reloadBtn.addEventListener("click", load);
-    load();
+    globalSearch.addEventListener("input", renderAll);
+    loadData();
   </script>
 </body>
 </html>
