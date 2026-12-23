@@ -6,368 +6,273 @@
   <title>Báo Cáo Xưởng</title>
   <style>
     * { box-sizing: border-box; }
-
     html, body {
       margin: 0;
-      padding: 0;
-      background: #f5f6f8;
-      color: #111827;
-      font-family: Arial, Helvetica, sans-serif;
+      padding: 6px;
+      background: #fff;
+      color: #000;
+      font-family: Arial, sans-serif;
       font-size: 13px;
     }
 
-    .wrap {
-      padding: 10px;
-    }
-
-    /* Thanh xưởng + 1 ô tìm kiếm chung */
-    .toolbar {
-      background: #ffffff;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      padding: 8px 10px;
-      margin-bottom: 12px;
+    .top-bar {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 4px;
       align-items: center;
-      justify-content: space-between;
+      padding: 4px 0 8px 0;
+      border-bottom: 1px solid #999;
+      margin-bottom: 8px;
     }
-
-    .workshop-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
-
     .ws-btn {
-      padding: 6px 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 4px;
-      background: #f8fafc;
-      color: #0f172a;
+      padding: 4px 10px;
+      border: 1px solid #666;
+      background: #f2f2f2;
+      color: #000;
       font-size: 13px;
-      font-weight: 600;
       cursor: pointer;
     }
-
     .ws-btn.active {
-      background: #1d4ed8;
-      border-color: #1d4ed8;
-      color: #ffffff;
+      background: #1f4e78;
+      border-color: #1f4e78;
+      color: #fff;
     }
-
-    .search-wrap {
-      flex: 1 1 220px;
-      max-width: 360px;
-    }
-
-    .search-input {
-      width: 100%;
-      height: 34px;
-      padding: 0 10px;
-      border: 1px solid #94a3b8;
-      border-radius: 4px;
+    .search-box {
+      margin-left: auto;
+      padding: 4px 8px;
+      border: 1px solid #666;
       font-size: 13px;
-      background: #ffffff;
-      color: #111827;
+      min-width: 220px;
     }
 
-    .section {
-      margin-bottom: 14px;
+    .meta {
+      font-size: 12px;
+      color: #444;
+      margin-bottom: 6px;
     }
-
-    .section-title {
-      font-size: 14px;
-      font-weight: 700;
-      margin: 0 0 6px 2px;
-      color: #1f2937;
+    .tbl-title {
+      font-weight: bold;
+      margin: 8px 0 3px 0;
     }
-
-    /* Bảng kiểu cũ, trượt ngang mượt */
-    .table-scroll {
+    .tbl-wrap {
       width: 100%;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 4px;
+      border: 1px solid #888;
+      margin-bottom: 12px;
     }
-
     table {
-      width: max-content;
-      min-width: 100%;
       border-collapse: separate;
       border-spacing: 0;
+      width: max-content;
+      min-width: 100%;
     }
-
     th, td {
-      padding: 7px 10px;
-      border-bottom: 1px solid #e5e7eb;
-      border-right: 1px solid #e5e7eb;
+      padding: 4px 8px;
+      border-right: 1px solid #ccc;
+      border-bottom: 1px solid #ccc;
       white-space: nowrap;
-      background: #ffffff;
-      text-align: left;
+      background: #fff;
     }
-
     thead th {
       position: sticky;
       top: 0;
       z-index: 2;
-      background: #e5e7eb;
-      font-weight: 700;
+      background: #d9e1f2;
+      font-weight: bold;
+      text-align: left;
     }
 
-    /* Cột Mã quy cách cố định khi trượt sang trái */
-    th.sticky-spec,
-    td.sticky-spec {
-      position: sticky;
-      left: 0;
-      z-index: 3;
-      background: #f1f5f9;
-      box-shadow: 2px 0 4px rgba(0, 0, 0, 0.08);
-      font-weight: 700;
-    }
+    /* Ghim 3 cột đầu (ws, ma, qc) khi trượt ngang */
+    .sticky-1 { position: sticky; left: 0; z-index: 3; background: #f2f2f2; font-weight: bold; }
+    .sticky-2 { position: sticky; left: var(--w1, 44px); z-index: 3; background: #f2f2f2; font-weight: bold; }
+    .sticky-3 { position: sticky; left: var(--w12, 108px); z-index: 3; background: #f2f2f2; box-shadow: 2px 0 3px rgba(0,0,0,0.12); font-weight: bold; }
 
-    thead th.sticky-spec {
-      z-index: 4;
-      background: #cbd5e1;
-    }
+    thead .sticky-1 { z-index: 4; background: #bdd7ee; }
+    thead .sticky-2 { z-index: 4; background: #bdd7ee; }
+    thead .sticky-3 { z-index: 4; background: #bdd7ee; }
 
-    tbody tr:hover td {
-      background: #f9fafb;
-    }
-
-    tbody tr:hover td.sticky-spec {
-      background: #e2e8f0;
-    }
-
-    .empty {
-      padding: 18px;
-      text-align: center;
-      color: #6b7280;
-    }
-
-    .status {
-      font-size: 12px;
-      color: #4b5563;
-      margin-bottom: 8px;
-    }
+    .num { text-align: right; }
+    .empty { padding: 12px; color: #555; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="toolbar">
-      <div id="workshopBar" class="workshop-bar">
-        <button class="ws-btn active" data-ws="__ALL__" type="button">Tất cả</button>
-      </div>
-      <div class="search-wrap">
-        <input id="globalSearch" class="search-input" type="search" placeholder="Tìm kiếm chung..." />
-      </div>
+  <div class="top-bar">
+    <div id="wsButtons" style="display:flex;flex-wrap:wrap;gap:4px;">
+      <button type="button" class="ws-btn active" data-ws="__ALL__">Tất cả</button>
     </div>
+    <input id="qInput" class="search-box" type="search" placeholder="Tìm kiếm chung (ws, ma, qc, ngày, inv)..." />
+  </div>
 
-    <div id="statusText" class="status">Đang tải data.json...</div>
+  <div id="metaText" class="meta">Đang tải data.json...</div>
 
-    <div class="section">
-      <div class="section-title">Bảng 1</div>
-      <div class="table-scroll">
-        <table>
-          <thead id="head1"></thead>
-          <tbody id="body1"><tr><td class="empty">Đang tải...</td></tr></tbody>
-        </table>
-      </div>
-    </div>
+  <div class="tbl-title">Bảng 1</div>
+  <div class="tbl-wrap">
+    <table id="tbl1"><thead id="h1"></thead><tbody id="b1"><tr><td class="empty">Đang tải...</td></tr></tbody></table>
+  </div>
 
-    <div class="section">
-      <div class="section-title">Bảng 2</div>
-      <div class="table-scroll">
-        <table>
-          <thead id="head2"></thead>
-          <tbody id="body2"><tr><td class="empty">Đang tải...</td></tr></tbody>
-        </table>
-      </div>
-    </div>
+  <div class="tbl-title">Bảng 2 (Chi tiết inv)</div>
+  <div class="tbl-wrap">
+    <table id="tbl2"><thead id="h2"></thead><tbody id="b2"><tr><td class="empty">Đang tải...</td></tr></tbody></table>
   </div>
 
   <script>
-    const workshopBar = document.getElementById("workshopBar");
-    const globalSearch = document.getElementById("globalSearch");
-    const statusText = document.getElementById("statusText");
+    const wsButtons = document.getElementById("wsButtons");
+    const qInput = document.getElementById("qInput");
+    const metaText = document.getElementById("metaText");
 
-    let selectedWorkshop = "__ALL__";
-    let table1 = { cols: [], rows: [] };
-    let table2 = { cols: [], rows: [] };
+    let activeWs = "__ALL__";
+    let rawRows = [];
 
-    const WORKSHOP_KEYS = ["xưởng", "xuong", "workshop", "factory", "tên xưởng", "ten_xuong", "nhà máy"];
-    const SPEC_KEYS = ["mã quy cách", "ma quy cach", "ma_quy_cach", "quy cách", "quy_cach"];
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[m]));
 
-    function esc(v) {
-      return String(v ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+    function parseObj(v) {
+      if (!v) return {};
+      if (typeof v === "object") return v;
+      try { return JSON.parse(v); } catch { return {}; }
     }
 
-    function isEmptyValue(v) {
-      if (v === null || v === undefined) return true;
-      const s = String(v).trim();
-      return s === "" || s === "-" || s === "0" || s === "0.0" || /^0([.,]0+)?$/.test(s);
-    }
-
-    function toTable(rawList) {
-      if (!Array.isArray(rawList) || rawList.length === 0) return { cols: [], rows: [] };
-      if (Array.isArray(rawList[0])) {
-        const cols = rawList[0].map((c, i) => String(c ?? `Cột ${i + 1}`));
-        const rows = rawList.slice(1).map(r => {
-          const obj = {};
-          cols.forEach((c, i) => { obj[c] = r[i] ?? ""; });
-          return obj;
-        });
-        return { cols, rows };
+    function extractArray(raw) {
+      if (Array.isArray(raw)) return raw;
+      if (raw && typeof raw === "object") {
+        for (const k of ["data", "rows", "items", "records", "table1", "bang1"]) {
+          if (Array.isArray(raw[k])) return raw[k];
+        }
       }
-      const set = new Set();
-      rawList.forEach(item => {
-        if (item && typeof item === "object") Object.keys(item).forEach(k => set.add(k));
-      });
-      return { cols: Array.from(set), rows: rawList };
+      return [];
     }
 
-    function findWorkshopKey(cols) {
-      const lower = cols.map(c => [c, c.toLowerCase().trim()]);
-      for (const key of WORKSHOP_KEYS) {
-        const hit = lower.find(([, l]) => l === key || l.includes(key));
-        if (hit) return hit[0];
-      }
-      return null;
-    }
+    function buildWsBar(rows) {
+      const names = [...new Set(rows.map(r => String(r.ws ?? "").trim()).filter(Boolean))];
+      wsButtons.innerHTML =
+        `<button type="button" class="ws-btn ${activeWs === "__ALL__" ? "active" : ""}" data-ws="__ALL__">Tất cả</button>` +
+        names.map(n => `<button type="button" class="ws-btn ${activeWs === n ? "active" : ""}" data-ws="${esc(n)}">${esc(n)}</button>`).join("");
 
-    function findSpecCol(cols) {
-      const lower = cols.map(c => [c, c.toLowerCase().trim()]);
-      for (const key of SPEC_KEYS) {
-        const hit = lower.find(([, l]) => l === key || l.includes(key));
-        if (hit) return hit[0];
-      }
-      return cols[0] || null;
-    }
-
-    function getRowWorkshop(row, cols) {
-      const k = findWorkshopKey(cols);
-      return k ? String(row[k] ?? "").trim() : "";
-    }
-
-    function collectWorkshops() {
-      const names = new Set();
-      [table1, table2].forEach(t => {
-        t.rows.forEach(r => {
-          const ws = getRowWorkshop(r, t.cols);
-          if (ws) names.add(ws);
-        });
-      });
-
-      const list = Array.from(names);
-      workshopBar.innerHTML = `<button class="ws-btn ${selectedWorkshop === "__ALL__" ? "active" : ""}" data-ws="__ALL__" type="button">Tất cả</button>` +
-        list.map(ws => `<button class="ws-btn ${selectedWorkshop === ws ? "active" : ""}" data-ws="${esc(ws)}" type="button">${esc(ws)}</button>`).join("");
-
-      workshopBar.querySelectorAll(".ws-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          selectedWorkshop = btn.dataset.ws;
-          workshopBar.querySelectorAll(".ws-btn").forEach(b => b.classList.toggle("active", b === btn));
-          renderAll();
-        });
+      wsButtons.querySelectorAll(".ws-btn").forEach(btn => {
+        btn.onclick = () => {
+          activeWs = btn.dataset.ws;
+          render();
+        };
       });
     }
 
-    function renderTable(table, headEl, bodyEl, label) {
-      const q = globalSearch.value.trim().toLowerCase();
-      const wsKey = findWorkshopKey(table.cols);
-      const specCol = findSpecCol(table.cols);
+    function updateStickyOffsets(tblId) {
+      const tbl = document.getElementById(tblId);
+      if (!tbl) return;
+      const ths = tbl.querySelectorAll("thead th");
+      const w1 = ths[0] ? ths[0].offsetWidth : 44;
+      const w2 = ths[1] ? ths[1].offsetWidth : 64;
+      tbl.style.setProperty("--w1", `${w1}px`);
+      tbl.style.setProperty("--w12", `${w1 + w2}px`);
+    }
 
-      let rows = table.rows.filter(row => {
-        const wsOk = selectedWorkshop === "__ALL__" || !wsKey || String(row[wsKey] ?? "").trim() === selectedWorkshop;
-        if (!wsOk) return false;
+    function render() {
+      buildWsBar(rawRows);
+
+      const q = qInput.value.trim().toLowerCase();
+      const filtered = rawRows.filter(r => {
+        const ws = String(r.ws ?? "").trim();
+        if (activeWs !== "__ALL__" && ws !== activeWs) return false;
         if (!q) return true;
-        return table.cols.some(c => String(row[c] ?? "").toLowerCase().includes(q));
+        return JSON.stringify(r).toLowerCase().includes(q);
       });
 
-      // Khi bấm chọn xưởng: ẩn các cột không có số liệu (luôn giữ Mã quy cách)
-      let visibleCols = table.cols;
-      if (selectedWorkshop !== "__ALL__" && rows.length > 0) {
-        visibleCols = table.cols.filter(col => {
-          if (col === specCol) return true;
-          return rows.some(r => !isEmptyValue(r[col]));
+      // Thu thập toàn bộ cột quy cách/ngày từ q của các dòng đang lọc
+      const qcColsSet = new Set();
+      const parsedRows = filtered.map(r => {
+        const qObj = parseObj(r.q);
+        const invObj = parseObj(r.inv);
+        Object.keys(qObj).forEach(k => qcColsSet.add(k));
+        return { raw: r, qObj, invObj };
+      });
+
+      const qcCols = [...qcColsSet].sort();
+      const baseCols = ["ws", "ma", "qc"];
+      const allCols1 = [...baseCols, ...qcCols];
+
+      // Bảng 1
+      const h1 = document.getElementById("h1");
+      const b1 = document.getElementById("b1");
+
+      if (!parsedRows.length) {
+        h1.innerHTML = "";
+        b1.innerHTML = `<tr><td class="empty">Không có dữ liệu</td></tr>`;
+      } else {
+        h1.innerHTML = `<tr>${allCols1.map((c, i) =>
+          `<th class="${i < 3 ? `sticky-${i + 1}` : ""}">${esc(c)}</th>`
+        ).join("")}</tr>`;
+
+        b1.innerHTML = parsedRows.map(({ raw, qObj }) => {
+          const cells = allCols1.map((c, i) => {
+            const cls = i < 3 ? `sticky-${i + 1}` : "num";
+            if (i < 3) return `<td class="${cls}">${esc(raw[c] ?? "")}</td>`;
+            const val = qObj[c];
+            return `<td class="${cls}">${val === undefined || val === null || val === 0 ? "" : esc(val)}</td>`;
+          });
+          return `<tr>${cells.join("")}</tr>`;
+        }).join("");
+        updateStickyOffsets("tbl1");
+      }
+
+      // Bảng 2: tách inv thành từng dòng (ws, ma, qc, ngay, inv_code, qty)
+      const detailRows = [];
+      parsedRows.forEach(({ raw, invObj }) => {
+        Object.entries(invObj).forEach(([day, pairs]) => {
+          if (!Array.isArray(pairs)) return;
+          pairs.forEach(pair => {
+            const code = Array.isArray(pair) ? pair[0] : pair;
+            const qty = Array.isArray(pair) ? pair[1] : "";
+            const line = {
+              ws: raw.ws ?? "",
+              ma: raw.ma ?? "",
+              qc: raw.qc ?? "",
+              ngay: day,
+              inv: code ?? "",
+              qty: qty ?? ""
+            };
+            if (!q || Object.values(line).some(v => String(v).toLowerCase().includes(q))) {
+              detailRows.push(line);
+            }
+          });
         });
-      }
+      });
 
-      if (!visibleCols.length) {
-        headEl.innerHTML = "";
-        bodyEl.innerHTML = `<tr><td class="empty">${label}: Không có dữ liệu</td></tr>`;
-        return 0;
-      }
+      const h2 = document.getElementById("h2");
+      const b2 = document.getElementById("b2");
+      const cols2 = ["ws", "ma", "qc", "ngay", "inv", "qty"];
 
-      headEl.innerHTML = `<tr>${
-        visibleCols.map(col => {
-          const cls = col === specCol ? ' class="sticky-spec"' : "";
-          return `<th${cls}>${esc(col)}</th>`;
-        }).join("")
-      }</tr>`;
+      h2.innerHTML = `<tr>${cols2.map((c, i) =>
+        `<th class="${i < 3 ? `sticky-${i + 1}` : ""}">${esc(c)}</th>`
+      ).join("")}</tr>`;
 
-      if (!rows.length) {
-        bodyEl.innerHTML = `<tr><td class="empty" colspan="${visibleCols.length}">Không có dòng khớp</td></tr>`;
-        return 0;
-      }
+      b2.innerHTML = detailRows.length
+        ? detailRows.map(d => `<tr>${cols2.map((c, i) =>
+            `<td class="${i < 3 ? `sticky-${i + 1}` : (c === "qty" ? "num" : "")}">${esc(d[c])}</td>`
+          ).join("")}</tr>`).join("")
+        : `<tr><td class="empty" colspan="${cols2.length}">Không có dòng chi tiết</td></tr>`;
+      updateStickyOffsets("tbl2");
 
-      bodyEl.innerHTML = rows.map(row => `
-        <tr>${
-          visibleCols.map(col => {
-            const val = row[col];
-            const txt = typeof val === "object" && val !== null ? JSON.stringify(val) : String(val ?? "");
-            const cls = col === specCol ? ' class="sticky-spec"' : "";
-            return `<td${cls}>${esc(txt)}</td>`;
-          }).join("")
-        }</tr>
-      `).join("");
-
-      return rows.length;
+      metaText.textContent = `${activeWs === "__ALL__" ? "Tất cả xưởng" : activeWs} • Bảng 1: ${parsedRows.length} dòng • Bảng 2: ${detailRows.length} dòng`;
     }
 
-    function renderAll() {
-      const c1 = renderTable(table1, document.getElementById("head1"), document.getElementById("body1"), "Bảng 1");
-      const c2 = renderTable(table2, document.getElementById("head2"), document.getElementById("body2"), "Bảng 2");
-      const wsLabel = selectedWorkshop === "__ALL__" ? "Tất cả xưởng" : selectedWorkshop;
-      statusText.textContent = `${wsLabel} • Bảng 1: ${c1} dòng • Bảng 2: ${c2} dòng`;
-    }
+    qInput.oninput = render;
+    window.addEventListener("resize", () => {
+      updateStickyOffsets("tbl1");
+      updateStickyOffsets("tbl2");
+    });
 
-    function extractTwoTables(raw) {
-      if (raw && !Array.isArray(raw)) {
-        const t1 = raw.table1 || raw.bang1 || raw.sheet1 || raw.data || raw.rows || raw.items || [];
-        const t2 = raw.table2 || raw.bang2 || raw.sheet2 || raw.detail || raw.details || [];
-        return [toTable(t1), toTable(t2)];
-      }
-      if (Array.isArray(raw)) {
-        return [toTable(raw), { cols: [], rows: [] }];
-      }
-      return [{ cols: [], rows: [] }, { cols: [], rows: [] }];
-    }
-
-    async function loadData() {
-      try {
-        const res = await fetch(`./data.json?v=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const raw = await res.json();
-        [table1, table2] = extractTwoTables(raw);
-        collectWorkshops();
-        renderAll();
-      } catch (err) {
-        statusText.textContent = `Lỗi tải data.json: ${err.message}`;
-        document.getElementById("body1").innerHTML = `<tr><td class="empty">Không đọc được data.json</td></tr>`;
-        document.getElementById("body2").innerHTML = `<tr><td class="empty">Không đọc được data.json</td></tr>`;
-      }
-    }
-
-    globalSearch.addEventListener("input", renderAll);
-    loadData();
+    fetch(`./data.json?v=${Date.now()}`, { cache: "no-store" })
+      .then(r => r.json())
+      .then(raw => {
+        rawRows = extractArray(raw);
+        render();
+      })
+      .catch(e => {
+        metaText.textContent = `Lỗi data.json: ${e.message}`;
+        document.getElementById("b1").innerHTML = `<tr><td class="empty">Không đọc được data.json</td></tr>`;
+      });
   </script>
 </body>
 </html>
