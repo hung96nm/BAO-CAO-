@@ -40,6 +40,13 @@ tr.tot td.fx{z-index:3}
 #pop{position:fixed;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border:2px solid #1F4E78;padding:8px;width:min(260px,92vw)}
 #pop .list{max-height:50vh;overflow:auto;margin:6px 0}
 #pop label{display:block;padding:3px 0}
+/* Điện thoại: cột hẹp để xem được nhiều */
+@media not all and (min-width:900px) and (min-height:500px){
+  td{padding:0 1px;font-size:11px}
+  th{min-width:0;padding:1px 0;font-size:9.5px}
+  tr.tot td{font-size:9.5px;letter-spacing:-.3px}
+  tr.tot td.fx{font-size:11px;letter-spacing:0}
+}
 /* Máy tính: chữ to, bảng trải hết chiều ngang */
 @media (min-width:900px) and (min-height:500px){
   body{font-size:15px;padding:8px}
@@ -58,7 +65,7 @@ tr.tot td.fx{z-index:3}
 </head>
 <body>
 <div class="bar top"><b>Xưởng:</b><span id="ws" class="bar" style="margin:0"></span><input type="search" id="q" placeholder="Tìm kiếm..." aria-label="Tìm kiếm"></div>
-<div class="bar"><button id="b2">Tổng đơn</button><button id="b1" class="on">Số lượng theo quy cách</button></div>
+<div class="bar"><button id="b2" class="on">Tổng đơn</button><button id="b1">Số lượng theo quy cách</button></div>
 <div class="strip" id="strip"></div>
 <div class="wrap" id="w1"><table id="t1"></table></div>
 <div class="wrap" id="w2" hidden><table id="t2"></table></div>
@@ -73,7 +80,7 @@ const toks=s=>s.trim().toLowerCase().split(/[,;\s]+/).filter(Boolean);
 const has=(t,v)=>!t.length||t.some(x=>String(v).toLowerCase().includes(x));
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 let lines=[],dates=[],order=["53","54","15A54","52","50","40","71/81","05HPL","05FB","05","15","38","48/49","81"];
-let ws="",day=ALL,view=1,F={1:{},2:{}},D={1:{},2:{}};
+let ws="",day=ALL,view=2,F={1:{},2:{}},D={1:{},2:{}};
 const qcRank=q=>{const i=order.findIndex(o=>o.toLowerCase()===q.toLowerCase());return i<0?1e6:i};
 
 function load(d){
@@ -105,7 +112,7 @@ function draw(n,names,groups,cols,last){
   const idx=head.map((_,j)=>j).filter(j=>keep[j]), h=idx.map(j=>head[j]);
   const fx=j=>j<fixed.length?' class="fx"':"";
   const tr=(v,cls,i)=>`<tr class="${cls}" data-i="${i}">${v.map((x,j)=>`<td${fx(j)}>${esc(x)}</td>`).join("")}</tr>`;
-  let out="<thead><tr>"+h.map((c,j)=>`<th class="${j<fixed.length?"fx":"num"}" data-h="${esc(c)}">${esc(c).replace(/^(\d\d)-(\d\d)$/,"$1<br>$2")}${c in F[n]?" ▼":""}</th>`).join("")+"</tr></thead><tbody>";
+  let out="<thead><tr>"+h.map((c,j)=>`<th class="${j<fixed.length?"fx":"num"}" data-h="${esc(c)}">${esc(c).replace(/^(\d\d)-(\d\d)$/,"$1-<br>$2").replace(/^(15A)(54)$|^(05)(HPL)$/,"$1$3<wbr>$2$4").replace("/","/<wbr>")}${c in F[n]?" ▼":""}</th>`).join("")+"</tr></thead><tbody>";
   rows.forEach((r,i)=>{
     out+=tr(idx.map(j=>r.c[j]),"",i);
     if(!rows[i+1]||rows[i+1].ma!==r.ma) out+=tr(h.map(()=>""),"sep","");
@@ -115,8 +122,8 @@ function draw(n,names,groups,cols,last){
   // cột số liệu rộng bằng nhau; cột cố định vừa theo chữ dài nhất
   const chars=j=>Math.max(0,...rows.map(r=>String(r.c[idx[j]]).length));
   const sums=rows.length?h.map((_,j)=>j<fixed.length?0:String(num(rows.reduce((a,r)=>a+(+r.c[idx[j]]||0),0))).length):[0];
-  const W=Math.max(36,Math.max(...sums)*7+8);
-  const widths=h.map((_,j)=>j<fixed.length?Math.max(38,chars(j)*8+10):W);
+  const W=desk.matches?Math.max(36,Math.max(...sums)*7+8):30;
+  const widths=h.map((_,j)=>j<fixed.length?Math.max(38,chars(j)*(desk.matches?8:7)+(desk.matches?10:6)):W);
   const cg="<colgroup>"+widths.map(w=>`<col style="width:${w}px">`).join("")+"</colgroup>";
   $("t"+n).innerHTML=cg+out+"</tbody>";
   const sumW=widths.reduce((a,b)=>a+b,0);
