@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo cáo đơn hàng đa xưởng</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6f9; color: #1e293b;
+    }
+    header {
+      background: #1F4E78; color: #fff; padding: 12px 14px;
+      position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+    header h1 { margin: 0; font-size: 16px; }
+    header .sub { font-size: 12px; opacity: 0.9; margin-top: 2px; }
+    .filters {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px; padding: 10px 12px; background: #fff; border-bottom: 1px solid #cbd5e1;
+    }
+    .filters input {
+      width: 100%; padding: 7px 9px; border: 1px solid #cbd5e1;
+      border-radius: 6px; font-size: 13px;
+    }
+    .actions {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 12px; font-size: 12px; color: #475569; background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    button {
+      background: #e2e8f0; border: none; padding: 5px 10px;
+      border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: 600;
+    }
+    .table-wrap {
+      overflow: auto; max-height: calc(100vh - 180px); background: #fff;
+    }
+    table {
+      border-collapse: collapse; width: 100%; font-size: 12px; white-space: nowrap;
+    }
+    th, td {
+      border: 1px solid #e2e8f0; padding: 6px 8px; text-align: center;
+    }
+    thead th {
+      background: #1F4E78; color: #fff; position: sticky; top: 0; z-index: 10;
+    }
+    tfoot td {
+      background: #DDEBF7; font-weight: bold; position: sticky; bottom: 0; z-index: 10;
+    }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    td.num { font-variant-numeric: tabular-nums; }
+    td.total { font-weight: bold; background: #f1f5f9; }
+    .err { padding: 20px; color: #b91c1c; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Báo cáo đơn hàng đa xưởng</h1>
+    <div class="sub" id="updated">Đang tải dữ liệu...</div>
+  </header>
+
+  <div class="filters">
+    <input id="f_ws" placeholder="Lọc Xưởng..." />
+    <input id="f_ma" placeholder="Lọc Mã hàng..." />
+    <input id="f_qc" placeholder="Lọc Quy cách..." />
+    <input id="f_date" placeholder="Lọc Ngày (11-02)..." />
+    <input id="f_inv" placeholder="Lọc Invoice..." />
+  </div>
+
+  <div class="actions">
+    <span id="summary">0 dòng</span>
+    <button onclick="clearFilters()">Xóa lọc</button>
+  </div>
+
+  <div class="table-wrap">
+    <table id="tbl">
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+    <div id="msg"></div>
+  </div>
+
+  <script>
+    let DATA = { dates: [], rows: [] };
+
+    function toks(s) {
+      return (s || "").trim().toLowerCase().split(/[,;\s]+/).filter(Boolean);
+    }
+
+    function normDate(s) {
+      return s.replace(/\./g, "-").replace(/\//g, "-");
+    }
+
+    function clearFilters() {
+      ["f_ws", "f_ma", "f_qc", "f_date", "f_inv"].forEach(id => {
+        document.getElementById(id).value = "";
+      });
+      render();
+    }
+
+    function render() {
+      const tw = toks(document.getElementById("f_ws").value);
+      const tm = toks(document.getElementById("f_ma").value);
+      const tq = toks(document.getElementById("f_qc").value);
+      const td = toks(document.getElementById("f_date").value).map(normDate);
+      const ti = toks(document.getElementById("f_inv").value);
+
+      const dates = td.length
+        ? DATA.dates.filter(d => td.some(t => d.includes(t)))
+        : DATA.dates;
+
+      const filtered = [];
+      for (const r of DATA.rows) {
+        if (tw.length && !tw.some(t => r.ws.toLowerCase().includes(t))) continue;
+        if (tm.length && !tm.some(t => r.ma.toLowerCase().includes(t))) continue;
+        if (tq.length && !tq.some(t => r.qc.toLowerCase().includes(t))) continue;
+
+        let rowQ = {};
+        let rowTotal = 0;
+        for (const d of dates) {
+          let val = r.q[d] || 0;
+          if (!val) continue;
+          if (ti.length) {
+            const parts = r.inv[d] || [];
+            val = parts
+              .filter(p => ti.some(t => String(p[0]).toLowerCase().includes(t)))
+              .reduce((a, b) => a + b[1], 0);
+            if (!val) continue;
+          }
+          rowQ[d] = Math.round(val * 1e6) / 1e6;
+          rowTotal += val;
+        }
+        if (rowTotal === 0) continue;
+        filtered.push({ ws: r.ws, ma: r.ma, qc: r.qc, q: rowQ, total: Math.round(rowTotal * 1e6) / 1e6 });
+      }
+
+      const thead = document.getElementById("thead");
+      const tbody = document.getElementById("tbody");
+      const tfoot = document.getElementById("tfoot");
+
+      thead.innerHTML = "<tr><th>Xưởng</th><th>Mã hàng</th><th>QC</th>"
+        + dates.map(d => `<th>${d}</th>`).join("")
+        + "<th>Cần làm</th></tr>";
+
+      tbody.innerHTML = filtered.map(r => {
+        const tds = dates.map(d => `<td class="num">${r.q[d] ? r.q[d] : ""}</td>`).join("");
+        return `<tr><td>${r.ws}</td><td><b>${r.ma}</b></td><td>${r.qc}</td>${tds}<td class="num total">${r.total}</td></tr>`;
+      }).join("");
+
+      if (filtered.length) {
+        const colSums = dates.map(d => {
+          const s = filtered.reduce((acc, r) => acc + (r.q[d] || 0), 0);
+          return s ? Math.round(s * 1e6) / 1e6 : "";
+        });
+        const grand = Math.round(filtered.reduce((acc, r) => acc + r.total, 0) * 1e6) / 1e6;
+        tfoot.innerHTML = "<tr><td colspan='3'>TỔNG</td>"
+          + colSums.map(s => `<td class="num">${s}</td>`).join("")
+          + `<td class="num">${grand}</td></tr>`;
+      } else {
+        tfoot.innerHTML = "";
+      }
+
+      document.getElementById("summary").textContent = `${filtered.length} dòng`;
+    }
+
+    async function init() {
+      try {
+        const res = await fetch("data.json?t=" + Date.now());
+        if (!res.ok) throw new Error("Không tìm thấy data.json");
+        DATA = await res.json();
+        document.getElementById("updated").textContent = "Cập nhật lần cuối: " + (DATA.exported_at || "Không rõ");
+        render();
+      } catch (e) {
+        document.getElementById("msg").innerHTML = `<div class="err">Chưa tải được dữ liệu: ${e.message}. Hãy chạy export_web.py trước.</div>`;
+      }
+    }
+
+    ["f_ws", "f_ma", "f_qc", "f_date", "f_inv"].forEach(id => {
+      document.getElementById(id).addEventListener("input", render);
+    });
+    init();
+  </script>
+</body>
+</html>
