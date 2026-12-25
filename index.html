@@ -12,7 +12,7 @@ button{font:inherit;padding:2px 9px;border:1px solid #888;background:#f0f0f0;col
 button.on{background:#9fd0ff;font-weight:bold;border-style:inset}
 input[type=search]{font:inherit;padding:2px 4px;border:1px solid #888}
 .strip{display:flex;gap:3px;overflow-x:auto;padding:1px 0 4px}
-.wrap{overflow:auto;max-height:calc(100vh - 8px - var(--p,0px));max-height:calc(100dvh - 8px - var(--p,0px));background:#fff;border:1px solid #888;width:fit-content;max-width:100%}
+.wrap{overflow:auto;max-height:calc(100vh - 8px - var(--p,0px));max-height:calc(100dvh - 8px - var(--p,0px));background:#fff;border:1px solid #888;width:100%}
 table{border-collapse:separate;border-spacing:0;table-layout:fixed}
 th,td{height:19px;padding:0 4px;text-align:center;white-space:nowrap;border-right:1px solid #d0d0d0;border-bottom:1px solid #d0d0d0;background:#fff}
 th{position:sticky;top:0;z-index:2;height:23px;background:#1F4E78;color:#fff;border-color:#fff;cursor:pointer}
@@ -58,12 +58,19 @@ td.wr{white-space:normal;line-height:1.25}
 #pop label{display:block;padding:3px 0}
 /* Điện thoại: cột hẹp để xem được nhiều */
 @media not all and (min-width:900px) and (min-height:500px){
-  td{padding:0 1px;font-size:11px}
-  th{min-width:0;padding:1px 0;font-size:9.5px}
-  tr.tot td{font-size:9.5px;letter-spacing:-.3px}
-  tr.tot td.fx{font-size:11px;letter-spacing:0}
+  td{padding:0 1px;font-size:calc(11px*var(--k,1));height:calc(19px*var(--k,1))}
+  th{min-width:0;padding:1px 0;font-size:calc(9.5px*var(--k,1));height:calc(23px*var(--k,1))}
+  tr.sep td{height:calc(14px*var(--k,1))}
+  tr.tot td{font-size:calc(9.5px*var(--k,1));letter-spacing:-.3px}
+  tr.tot td.fx{font-size:calc(11px*var(--k,1));letter-spacing:0}
   .tabs{gap:3px 4px}
   .tabs button{padding:2px 5px}
+}
+/* Máy tính bảng, điện thoại xoay ngang: nút và ô tìm kiếm to hơn */
+@media (min-width:600px) and (max-width:899.98px), (min-width:900px) and (max-height:499.98px){
+  body{font-size:14px}
+  button,.top button,.tabs button{padding:4px 11px}
+  #q{flex-basis:240px;padding:4px 7px}
 }
 /* Máy tính: chữ to, bảng trải hết chiều ngang */
 @media (min-width:900px) and (min-height:500px){
@@ -176,9 +183,15 @@ function draw(n,names,groups,cols,last,done=[]){
   $("t"+n).innerHTML=cg+out+"</tbody>";
   const sumW=widths.reduce((a,b)=>a+b,0);
   // máy tính: phóng cột theo cỡ chữ và giãn đầy trang
-  $("t"+n).style.width=desk.matches?`max(${Math.round(sumW*1.25)}px, 100%)`:sumW+"px";
+  $("t"+n).style.width=desk.matches?`max(${Math.round(sumW*1.25)}px, 100%)`:`max(${sumW}px, 100%)`;
+  fit($("t"+n),sumW);
   D[n]={head,all:[...all,...allDone],rows:both,h,fixed:fixed.length};
   stick(n);
+}
+
+// bảng hẹp hơn màn hình thì phóng chữ lên (tối đa 1.35 lần), cột tự giãn theo
+function fit(t,w){
+  t.style.setProperty("--k",Math.max(1,Math.min(1.35,t.parentNode.clientWidth/w)));
 }
 
 function stick(n){
@@ -191,7 +204,12 @@ function stick(n){
 
 const desk=matchMedia("(min-width:900px) and (min-height:500px)");
 desk.addEventListener("change",()=>render());
-addEventListener("resize",()=>{if(D[view].fixed)stick(view)});
+// xoay máy (đổi chiều ngang) thì vẽ lại
+let lastW=innerWidth;
+addEventListener("resize",()=>{
+  if(innerWidth!==lastW){lastW=innerWidth;if(lines.length)render()}
+  else if(D[view].fixed)stick(view);
+});
 
 function closeDetail(){$("detail").hidden=true;document.body.style.setProperty("--p","0px");document.body.style.paddingBottom="4px"}
 
@@ -310,7 +328,8 @@ function drawWork(list){
     c==="备注"?(big?120:72):W);
   tb.innerHTML="<colgroup>"+widths.map(w=>`<col style="width:${w}px">`).join("")+"</colgroup>"+out+"</tbody>";
   const sumW=widths.reduce((a,b)=>a+b,0);
-  tb.style.width=big?`max(${Math.round(sumW*1.25)}px, 100%)`:sumW+"px";
+  tb.style.width=big?`max(${Math.round(sumW*1.25)}px, 100%)`:`max(${sumW}px, 100%)`;
+  fit(tb,sumW);
   D[3]={fixed:fixed.length};
   stick(3);
 }
