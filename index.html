@@ -37,6 +37,20 @@ td.line{background:#d9f2d9}
 td.cell{background:#5ed35e}
 tr.tot td{position:sticky;bottom:0;z-index:2;background:#DDEBF7;font-weight:bold}
 tr.tot td.fx{z-index:3}
+/* phần ĐÃ LÀM: dòng ngăn cách; dòng tổng của phần này không ghim đáy */
+tr.band td{background:#c19a6b;font-weight:bold;text-align:left;overflow:visible}
+tr.band span{position:sticky;left:4px}
+tr.tot.dtot td{bottom:auto;z-index:auto}
+tr.tot.dtot td.fx{z-index:1}
+button.done{background:#b7ebb0}
+button.done.on{background:#4cc75a}
+button:disabled{color:#999;cursor:default}
+/* Đơn đã làm / kế hoạch */
+.strip span{align-self:center;white-space:nowrap}
+#whead{gap:10px}
+#wtitle{color:#1F4E78;font-size:1.15em}
+td.wr{white-space:normal;line-height:1.25}
+.nw{white-space:nowrap}
 #pop{position:fixed;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border:2px solid #1F4E78;padding:8px;width:min(260px,92vw)}
 #pop .list{max-height:50vh;overflow:auto;margin:6px 0}
 #pop label{display:block;padding:3px 0}
@@ -46,6 +60,8 @@ tr.tot td.fx{z-index:3}
   th{min-width:0;padding:1px 0;font-size:9.5px}
   tr.tot td{font-size:9.5px;letter-spacing:-.3px}
   tr.tot td.fx{font-size:11px;letter-spacing:0}
+  .tabs{gap:3px 4px}
+  .tabs button{padding:2px 5px}
 }
 /* Máy tính: chữ to, bảng trải hết chiều ngang */
 @media (min-width:900px) and (min-height:500px){
@@ -65,10 +81,12 @@ tr.tot td.fx{z-index:3}
 </head>
 <body>
 <div class="bar top"><b>Xưởng:</b><span id="ws" class="bar" style="margin:0"></span><input type="search" id="q" placeholder="Tìm kiếm..." aria-label="Tìm kiếm"></div>
-<div class="bar"><button id="b2" class="on">Tổng đơn</button><button id="b1">Số lượng theo quy cách</button></div>
+<div class="bar tabs"><button id="b2" class="on">Tổng đơn</button><button id="b1">Số lượng theo quy cách</button><button id="b3">Đơn đã làm / kế hoạch</button></div>
 <div class="strip" id="strip"></div>
 <div class="wrap" id="w1"><table id="t1"></table></div>
 <div class="wrap" id="w2" hidden><table id="t2"></table></div>
+<div class="bar" id="whead" hidden><b id="wtitle"></b><button id="bd">Xem chi tiết</button></div>
+<div class="wrap" id="w3" hidden><table id="t3"></table></div>
 <div id="meta">Đang tải dữ liệu…</div>
 <div id="pop" hidden></div>
 <div id="detail" hidden></div>
@@ -79,13 +97,18 @@ const num=x=>Math.round(x*1e6)/1e6;
 const toks=s=>s.trim().toLowerCase().split(/[,;\s]+/).filter(Boolean);
 const has=(t,v)=>!t.length||t.some(x=>String(v).toLowerCase().includes(x));
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
-let lines=[],dates=[],order=["53","54","15A54","52","50","40","71/81","05HPL","05FB","05","15","38","48/49","81"];
-let ws="",day=ALL,view=2,F={1:{},2:{}},D={1:{},2:{}};
+let lines=[],doneLines=[],dates=[],order=["53","54","15A54","52","50","40","71/81","05HPL","05FB","05","15","38","48/49","81"];
+let ws="",day=ALL,view=2,F={1:{},2:{}},D={1:{},2:{},3:{}};
+let work=[],wday=null,wpage=null,detail=false;
+const PER_PAGE=5;
 const qcRank=q=>{const i=order.findIndex(o=>o.toLowerCase()===q.toLowerCase());return i<0?1e6:i};
 
 function load(d){
   dates=d.dates||[]; if(d.qc_order&&d.qc_order.length) order=d.qc_order;
-  lines=(d.rows||[]).flatMap(r=>Object.entries(r.inv||{}).flatMap(([dt,a])=>a.map(([inv,q])=>({ws:r.ws,ma:String(r.ma),qc:String(r.qc),dt,inv:String(inv),q}))));
+  const flat=rows=>(rows||[]).flatMap(r=>Object.entries(r.inv||{}).flatMap(([dt,a])=>a.map(([inv,q])=>({ws:r.ws,ma:String(r.ma),qc:String(r.qc),dt,inv:String(inv),q}))));
+  lines=flat(d.rows); doneLines=flat(d.done);
+  work=(d.work||[]).map(w=>({day:w.day,ws:w.ws,ma:String(w.ma),notes:w.notes||[],
+    parts:(w.parts||[]).map(([dt,inv,qc,q,bag])=>({dt,inv:String(inv),qc:String(qc),q,bag}))}));
   $("meta").textContent="Dữ liệu xuất lúc: "+(d.exported_at||"không rõ");
   render();
 }
@@ -100,28 +123,49 @@ function group(sel,keyOf,colOf){
   return [...m.values()];
 }
 
-// n: 1 hoặc 2; names: tên cột cố định; cols: cột số liệu; last: tên cột tổng
-function draw(n,names,groups,cols,last){
+// chữ tiêu đề cột: ngày và quy cách dài được xuống dòng
+const headHtml=c=>esc(c).replace(/^(\d\d)-(\d\d)$/,"$1-<br>$2").replace(/^(15A)(54)$|^(05)(HPL)$/,"$1$3<wbr>$2$4").replace("/","/<wbr>");
+
+// bấm ô: tô dòng + cột
+function hilite(n,td){
+  const c=td.cellIndex, row=td.parentNode;
+  $("t"+n).querySelectorAll("tr:not(.band) td").forEach(o=>{o.classList.remove("cell","line");if(o.cellIndex===c||o.parentNode===row)o.classList.add("line")});
+  td.classList.add("cell");
+}
+
+// n: 1 hoặc 2; names: tên cột cố định; cols: cột số liệu; last: tên cột tổng; done: phần đã làm (hiện phía dưới)
+function draw(n,names,groups,cols,last,done=[]){
   const showWs=!ws, fixed=showWs?names:names.slice(1), head=[...fixed,...cols,last];
-  let rows=groups.map(g=>({ma:g.key[0]+"\u0001"+g.key[1],d:g.d,
+  const make=gs=>gs.map(g=>({ma:g.key[0]+"\u0001"+g.key[1],d:g.d,
       c:[...(showWs?g.key:g.key.slice(1)),...cols.map(c=>num(g.v[c]||0)||""),num(Object.values(g.v).reduce((a,b)=>a+b,0))]}))
     .filter(r=>r.c.slice(fixed.length).some(x=>x!==""&&x!==0));
-  const all=rows;
-  rows=rows.filter(r=>Object.entries(F[n]).every(([h,s])=>{const j=head.indexOf(h);return j<0||s.has(String(r.c[j]))}));
-  const keep=head.map((h,j)=>j<fixed.length||j===head.length-1||h in F[n]||rows.some(r=>r.c[j]!==""));
+  const pass=r=>Object.entries(F[n]).every(([h,s])=>{const j=head.indexOf(h);return j<0||s.has(String(r.c[j]))});
+  const all=make(groups), allDone=make(done);
+  const rows=all.filter(pass), dRows=allDone.filter(pass), both=[...rows,...dRows];
+  const keep=head.map((h,j)=>j<fixed.length||j===head.length-1||h in F[n]||both.some(r=>r.c[j]!==""));
   const idx=head.map((_,j)=>j).filter(j=>keep[j]), h=idx.map(j=>head[j]);
   const fx=j=>j<fixed.length?' class="fx"':"";
   const tr=(v,cls,i)=>`<tr class="${cls}" data-i="${i}">${v.map((x,j)=>`<td${fx(j)}>${esc(x)}</td>`).join("")}</tr>`;
-  let out="<thead><tr>"+h.map((c,j)=>`<th class="${j<fixed.length?"fx":"num"}" data-h="${esc(c)}">${esc(c).replace(/^(\d\d)-(\d\d)$/,"$1-<br>$2").replace(/^(15A)(54)$|^(05)(HPL)$/,"$1$3<wbr>$2$4").replace("/","/<wbr>")}${c in F[n]?" ▼":""}</th>`).join("")+"</tr></thead><tbody>";
-  rows.forEach((r,i)=>{
-    out+=tr(idx.map(j=>r.c[j]),"",i);
-    if(!rows[i+1]||rows[i+1].ma!==r.ma) out+=tr(h.map(()=>""),"sep","");
+  let out="<thead><tr>"+h.map((c,j)=>`<th class="${j<fixed.length?"fx":"num"}" data-h="${esc(c)}">${headHtml(c)}${c in F[n]?" ▼":""}</th>`).join("")+"</tr></thead><tbody>";
+  const sep=()=>tr(h.map(()=>""),"sep","");
+  const sumOf=(list,j)=>num(list.reduce((a,r)=>a+(+r.c[idx[j]]||0),0));
+  const total=(list,cls)=>tr(h.map((_,j)=>j===0?"TỔNG":j<fixed.length?"":sumOf(list,j)||""),cls,-1);
+  const body=(list,base)=>list.forEach((r,i)=>{
+    out+=tr(idx.map(j=>r.c[j]),"",base+i);
+    if(!list[i+1]||list[i+1].ma!==r.ma) out+=sep();
   });
-  if(rows.length) out+=tr(h.map((_,j)=>j===0?"TỔNG":j<fixed.length?"":num(rows.reduce((a,r)=>a+(+r.c[idx[j]]||0),0))||""),"tot",-1);
-  else out+=`<tr><td colspan="${h.length}">Không có dữ liệu</td></tr>`;
+  body(rows,0);
+  if(rows.length) out+=total(rows,"tot");
+  if(dRows.length){
+    if(rows.length) out+=sep();
+    out+=`<tr class="band"><td colspan="${h.length}"><span>ĐÃ LÀM</span></td></tr>`;
+    body(dRows,rows.length);
+    out+=total(dRows,"tot dtot");
+  }
+  if(!both.length) out+=`<tr><td colspan="${h.length}">Không có dữ liệu</td></tr>`;
   // cột số liệu rộng bằng nhau; cột cố định vừa theo chữ dài nhất
-  const chars=j=>Math.max(0,...rows.map(r=>String(r.c[idx[j]]).length));
-  const sums=rows.length?h.map((_,j)=>j<fixed.length?0:String(num(rows.reduce((a,r)=>a+(+r.c[idx[j]]||0),0))).length):[0];
+  const chars=j=>Math.max(0,...both.map(r=>String(r.c[idx[j]]).length));
+  const sums=both.length?h.map((_,j)=>j<fixed.length?0:Math.max(String(sumOf(rows,j)).length,String(sumOf(dRows,j)).length)):[0];
   const W=desk.matches?Math.max(36,Math.max(...sums)*7+8):30;
   const widths=h.map((_,j)=>j<fixed.length?Math.max(38,chars(j)*(desk.matches?8:7)+(desk.matches?10:6)):W);
   const cg="<colgroup>"+widths.map(w=>`<col style="width:${w}px">`).join("")+"</colgroup>";
@@ -129,7 +173,7 @@ function draw(n,names,groups,cols,last){
   const sumW=widths.reduce((a,b)=>a+b,0);
   // máy tính: phóng cột theo cỡ chữ và giãn đầy trang
   $("t"+n).style.width=desk.matches?`max(${Math.round(sumW*1.25)}px, 100%)`:sumW+"px";
-  D[n]={head,all,rows,h,fixed:fixed.length};
+  D[n]={head,all:[...all,...allDone],rows:both,h,fixed:fixed.length};
   stick(n);
 }
 
@@ -150,26 +194,122 @@ function closeDetail(){$("detail").hidden=true;document.body.style.setProperty("
 function render(){
   closeDetail();
   const t=toks($("q").value);
-  const wsList=[...new Set(lines.map(l=>l.ws))].sort();
+  const wsList=[...new Set([...lines,...work].map(l=>l.ws))].sort();
   $("ws").innerHTML=["",...wsList].map(w=>`<button data-ws="${esc(w)}" class="${w===ws?"on":""}">${esc(w||"Tất cả")}</button>`).join("");
+  $("strip").hidden=view===2; $("w1").hidden=view!==1; $("w2").hidden=view!==2; $("w3").hidden=view!==3; $("whead").hidden=view!==3;
+  [1,2,3].forEach(n=>$("b"+n).className=view===n?"on":"");
+  if(view===3) return renderWork(t);
   const inWs=lines.filter(l=>!ws||l.ws===ws);
   const sum={}; inWs.forEach(l=>sum[l.dt]=(sum[l.dt]||0)+l.q);
   const ds=dates.filter(d=>num(sum[d]||0));
   if(day!==ALL&&!ds.includes(day)) day=ALL;
-  $("strip").innerHTML=[ALL,...ds].map(d=>`<button data-day="${esc(d)}" class="${d===day?"on":""}">${esc(d)}</button>`).join("");
-  $("strip").hidden=view!==1; $("w1").hidden=view!==1; $("w2").hidden=view!==2;
-  $("b1").className=view===1?"on":""; $("b2").className=view===2?"on":"";
+  const doneInWs=doneLines.filter(l=>!ws||l.ws===ws);
+  const made={}; doneInWs.forEach(l=>made[l.dt]=(made[l.dt]||0)+l.q);
+  // ngày đã có hàng làm: nút xanh lá (giống app)
+  $("strip").innerHTML=[ALL,...ds].map(d=>`<button data-day="${esc(d)}" class="${num(made[d]||0)?"done ":""}${d===day?"on":""}">${esc(d)}</button>`).join("");
 
-  const found=inWs.filter(l=>!t.length||[l.ma,l.qc,l.inv].some(v=>has(t,v)));
+  const match=l=>!t.length||[l.ma,l.qc,l.inv].some(v=>has(t,v));
+  const found=inWs.filter(match);
   const byKey=(a,b)=>cmp(a.key[0],b.key[0])||cmp(a.key[1],b.key[1])||qcRank(a.key[2]||"")-qcRank(b.key[2]||"")||cmp(a.key[2]||"",b.key[2]||"");
   if(view===1){
     const sel=found.filter(l=>day===ALL||l.dt===day);
-    const qcs=[...new Set(sel.map(l=>l.qc))].sort((a,b)=>qcRank(a)-qcRank(b)||cmp(a,b));
-    draw(1,["Xưởng","Mã hàng"],group(sel,l=>[l.ws,l.ma],l=>l.qc).sort(byKey),qcs,"Tổng");
+    const done=doneInWs.filter(l=>ds.includes(l.dt)&&(day===ALL||l.dt===day)&&match(l));
+    const qcs=[...new Set([...sel,...done].map(l=>l.qc))].sort((a,b)=>qcRank(a)-qcRank(b)||cmp(a,b));
+    const byItem=a=>group(a,l=>[l.ws,l.ma],l=>l.qc).sort(byKey);
+    draw(1,["Xưởng","Mã hàng"],byItem(sel),qcs,"Tổng",byItem(done));
   }else{
     const used=new Set(found.map(l=>l.dt));
     draw(2,["Xưởng","Mã hàng","Quy cách"],group(found,l=>[l.ws,l.ma,l.qc],l=>l.dt).sort(byKey),dates.filter(d=>used.has(d)),"Cần làm");
   }
+}
+
+// ---------- Đơn đã làm / kế hoạch (giống tab trong app) ----------
+const localDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+function dayTitle(d){
+  const today=localDay(new Date()), dmy=`${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}`;
+  return d>today?`Kế hoạch dự kiến ngày ${dmy}`:d===today?"Kế hoạch đang làm":dmy;
+}
+
+function renderWork(t){
+  const mine=work.filter(w=>!ws||w.ws===ws)
+    .map(w=>({...w,parts:w.parts.filter(p=>!t.length||[w.ma,p.qc,p.inv].some(v=>has(t,v)))}))
+    .filter(w=>w.parts.length);
+  const days=[...new Set(mine.map(w=>w.day))].sort().reverse();   // mới nhất trước
+  if(!days.includes(wday)) wday=null;
+  // mặc định: kế hoạch sắp tới gần nhất, không có thì hôm nay, rồi ngày mới nhất
+  const today=localDay(new Date());
+  const shown=wday||days.filter(d=>d>today).pop()||(days.includes(today)?today:days[0]);
+  const pages=Math.max(1,Math.ceil(days.length/PER_PAGE));
+  const page=Math.min(wpage??Math.max(0,Math.floor(days.indexOf(shown)/PER_PAGE)),pages-1);
+  const turn=(label,to)=>`<button data-page="${to}"${to<0||to>=pages?" disabled":""}>${label}</button>`;
+  $("strip").innerHTML=(pages>1?turn("◀ Mới hơn",page-1):"")
+    +days.slice(page*PER_PAGE,(page+1)*PER_PAGE).map(d=>`<button data-wd="${esc(d)}" class="${d===shown?"on":""}">${esc(dayTitle(d))}</button>`).join("")
+    +(pages>1?turn("Cũ hơn ▶",page+1)+`<span>Trang ${page+1}/${pages}</span>`:"");
+  $("wtitle").textContent=shown?dayTitle(shown):"Chưa có kế hoạch";
+  $("bd").textContent=detail?"Gộp lại":"Xem chi tiết";
+  $("bd").hidden=!shown;
+  drawWork(mine.filter(w=>w.day===shown).sort((a,b)=>cmp(a.ws,b.ws)||cmp(a.ma,b.ma)));
+}
+
+function drawWork(list){
+  const tb=$("t3");
+  D[3]={};
+  if(!list.length){tb.style.width="auto";tb.innerHTML="<tbody><tr><td>Không có dữ liệu</td></tr></tbody>";return}
+  const fixed=["Ngày đơn","Mã hàng",...(detail?["Invoice"]:[])];
+  const all=list.flatMap(w=>w.parts);
+  const qcs=[...new Set(all.map(p=>p.qc))].sort((a,b)=>qcRank(a)-qcRank(b)||cmp(a,b));
+  const head=[...fixed,...qcs,"Tổng","Ghi chú"];
+  const sumQ=ps=>num(ps.reduce((a,p)=>a+p.q,0));
+  const perQc=ps=>qcs.map(q=>sumQ(ps.filter(p=>p.qc===q))||"");
+  const bags=ps=>new Set(ps.filter(p=>p.bag>0).map(p=>p.bag)).size;          // số bao của 1 mã
+  const bagText=ws_=>{const n=ws_.reduce((a,w)=>a+bags(w.parts),0);return n?n+" bao":""};
+  const dayCell=dts=>[...new Set(dts)].map(d=>`<span class="nw">${esc(d)}</span>`).join(", ");
+
+  // gộp: mỗi mã 1 dòng; chi tiết: mỗi dòng 1 ngày đơn + 1 invoice (+ 1 bao nếu có)
+  const rowsOf=w=>{
+    if(!detail){
+      const n=bags(w.parts);
+      return [{parts:w.parts,note:[...(n?[n+" bao"]:[]),...w.notes]}];
+    }
+    const m=new Map();
+    w.parts.forEach(p=>{const k=[p.bag,p.dt,p.inv].join("\u0001"); if(!m.has(k)) m.set(k,[]); m.get(k).push(p)});
+    const rank=b=>b<0?1e9:b;
+    return [...m.values()].sort((a,b)=>rank(a[0].bag)-rank(b[0].bag)).map(ps=>{
+      const b=ps[0].bag;
+      return {parts:ps,inv:ps[0].inv,note:[...(b>0?["Bao "+b]:b<0?["Chưa vào bao"]:[]),...w.notes]};
+    });
+  };
+
+  const cls=j=>j<fixed.length?(j===0?"fx wr":"fx"):j===head.length-1?"wr":"";
+  const row=(v,c)=>`<tr class="${c}">${v.map((x,j)=>`<td class="${cls(j)}">${x}</td>`).join("")}</tr>`;   // v đã esc
+  const sep=row(head.map(()=>""),"sep");
+  let out="<thead><tr>"+head.map((c,j)=>`<th class="${j<fixed.length?"fx":"num"}">${headHtml(c)}</th>`).join("")+"</tr></thead><tbody>";
+  let last=null;
+  list.forEach(w=>{
+    if(w.ws!==last){                       // dòng tên xưởng + tổng của xưởng
+      last=w.ws;
+      const mine=list.filter(x=>x.ws===w.ws);
+      out+=`<tr class="band"><td colspan="${head.length-2}"><span>XƯỞNG: ${esc(w.ws)}</span></td><td>${sumQ(mine.flatMap(x=>x.parts))}</td><td>${bagText(mine)}</td></tr>`;
+    }
+    rowsOf(w).forEach(r=>out+=row([dayCell(r.parts.map(p=>p.dt)),esc(w.ma),...(detail?[esc(r.inv)]:[]),
+      ...perQc(r.parts),sumQ(r.parts),esc(r.note.join(", "))],""));
+    out+=sep;
+  });
+  out+=row(["TỔNG",...fixed.slice(1).map(()=>""),...perQc(all),sumQ(all),bagText(list)],"tot");
+
+  const big=desk.matches, px=big?8:7, pad=big?10:6;
+  const longest=a=>Math.max(0,...a.map(s=>s.length));
+  const W=big?Math.max(36,String(sumQ(all)).length*7+8):30;
+  const widths=head.map(c=>
+    c==="Ngày đơn"?(big?92:42):
+    c==="Mã hàng"?Math.max(38,longest(list.map(w=>w.ma))*px+pad):
+    c==="Invoice"?Math.max(48,longest(all.map(p=>p.inv))*px+pad):
+    c==="Ghi chú"?(big?120:72):W);
+  tb.innerHTML="<colgroup>"+widths.map(w=>`<col style="width:${w}px">`).join("")+"</colgroup>"+out+"</tbody>";
+  const sumW=widths.reduce((a,b)=>a+b,0);
+  tb.style.width=big?`max(${Math.round(sumW*1.25)}px, 100%)`:sumW+"px";
+  D[3]={fixed:fixed.length};
+  stick(3);
 }
 
 function click(n,e){
@@ -177,9 +317,9 @@ function click(n,e){
   if(th) return openFilter(n,th.dataset.h);
   const td=e.target.closest("td"); if(!td) return;
   const c=td.cellIndex, row=td.parentNode, x=D[n];
+  if(row.classList.contains("band")) return;
   closeDetail();
-  $("t"+n).querySelectorAll("td").forEach(o=>{o.classList.remove("cell","line");if(o.cellIndex===c||o.parentNode===row)o.classList.add("line")});
-  td.classList.add("cell");
+  hilite(n,td);
   const r=x.rows[row.dataset.i], list=r&&c>=x.fixed&&r.d[x.h[c]];
   if(!list) return;
   const sum=new Map();
@@ -193,6 +333,7 @@ function click(n,e){
 }
 $("t1").onclick=e=>click(1,e);
 $("t2").onclick=e=>click(2,e);
+$("t3").onclick=e=>{const td=e.target.closest("td"); if(td&&!td.parentNode.classList.contains("band")) hilite(3,td)};
 
 function openFilter(n,h){
   const j=D[n].head.indexOf(h), p=$("pop"), f=F[n];
@@ -212,11 +353,14 @@ function openFilter(n,h){
 document.addEventListener("click",e=>{
   const b=e.target.closest("button"); if(!b) return;
   if(b.id==="close") closeDetail();
-  if(b.id==="b1"||b.id==="b2"){view=b.id==="b1"?1:2;$("pop").hidden=true;render()}
-  if(b.dataset.ws!==undefined){ws=b.dataset.ws;F={1:{},2:{}};render()}
+  if(["b1","b2","b3"].includes(b.id)){view=+b.id[1];$("pop").hidden=true;render()}
+  if(b.id==="bd"){detail=!detail;render()}
+  if(b.dataset.wd!==undefined){wday=b.dataset.wd;render()}
+  if(b.dataset.page!==undefined){wpage=+b.dataset.page;render()}
+  if(b.dataset.ws!==undefined){ws=b.dataset.ws;F={1:{},2:{}};wpage=null;render()}
   if(b.dataset.day!==undefined){day=b.dataset.day;render()}
 });
-$("q").oninput=render;
+$("q").oninput=()=>{wpage=null;render()};
 
 fetch("data.json?v="+Date.now(),{cache:"no-store"})
   .then(r=>{if(!r.ok) throw Error("HTTP "+r.status);return r.json()})
