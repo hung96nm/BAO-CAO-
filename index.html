@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bảng quản lý đơn hàng</title>
+<title>订单管理表</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:4px;background:#f0f0f0;color:#000;font:12px/1.2 "Segoe UI",Roboto,Arial,sans-serif}
+body{margin:0;padding:4px;background:#f0f0f0;color:#000;font:12px/1.2 "Segoe UI",Roboto,Arial,"Microsoft YaHei","PingFang SC",sans-serif}
 .bar{display:flex;flex-wrap:wrap;gap:3px 8px;align-items:center;margin-bottom:3px}
 button{font:inherit;padding:2px 9px;border:1px solid #888;background:#f0f0f0;color:#000;cursor:pointer;white-space:nowrap}
 button.on{background:#9fd0ff;font-weight:bold;border-style:inset}
@@ -82,18 +82,20 @@ td.wr{white-space:normal;line-height:1.25}
 </style>
 </head>
 <body>
-<div class="bar top"><b>Xưởng:</b><span id="ws" class="bar" style="margin:0"></span><input type="search" id="q" placeholder="Tìm kiếm..." aria-label="Tìm kiếm"></div>
-<div class="bar tabs"><button id="b2" class="on">Tổng đơn</button><button id="b1">Số lượng theo quy cách</button><button id="b3">Đơn đã làm / kế hoạch</button></div>
+<div class="bar top"><b>车间：</b><span id="ws" class="bar" style="margin:0"></span><input type="search" id="q" placeholder="搜索..." aria-label="搜索"></div>
+<div class="bar tabs"><button id="b2" class="on">订单总表</button><button id="b1">按规格数量</button><button id="b3">已做订单 / 计划</button></div>
 <div class="strip" id="strip"></div>
 <div class="wrap" id="w1"><table id="t1"></table></div>
 <div class="wrap" id="w2" hidden><table id="t2"></table></div>
-<button id="bd" hidden>Xem chi tiết</button>
+<button id="bd" hidden>查看明细</button>
 <div class="wrap" id="w3" hidden><table id="t3"></table></div>
-<div id="meta">Đang tải dữ liệu…</div>
+<div id="meta">正在加载数据…</div>
 <div id="pop" hidden></div>
 <div id="detail" hidden></div>
 <script>
-const $=id=>document.getElementById(id), ALL="(Tất cả ngày)";
+const $=id=>document.getElementById(id), ALL="(全部日期)";
+const NOTE_ZH={"ƯU TIÊN":"优先","XUẤT CONT":"出货柜","HÀNG TỒN / MẪU":"库存 / 样品"};
+const noteZh=x=>NOTE_ZH[x]||x;
 const esc=s=>String(s??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
 const num=x=>Math.round(x*1e6)/1e6;
 const toks=s=>s.trim().toLowerCase().split(/[,;\s]+/).filter(Boolean);
@@ -111,7 +113,7 @@ function load(d){
   lines=flat(d.rows); doneLines=flat(d.done);
   work=(d.work||[]).map(w=>({day:w.day,ws:w.ws,ma:String(w.ma),notes:w.notes||[],
     parts:(w.parts||[]).map(([dt,inv,qc,q,bag])=>({dt,inv:String(inv),qc:String(qc),q,bag}))}));
-  $("meta").textContent="Dữ liệu xuất lúc: "+(d.exported_at||"không rõ");
+  $("meta").textContent="数据导出时间："+(d.exported_at||"未知");
   render();
 }
 
@@ -151,7 +153,7 @@ function draw(n,names,groups,cols,last,done=[]){
   let out="<thead><tr>"+h.map((c,j)=>`<th class="${j<fixed.length?"fx":"num"}" data-h="${esc(c)}">${headHtml(c)}${c in F[n]?" ▼":""}</th>`).join("")+"</tr></thead><tbody>";
   const sep=()=>tr(h.map(()=>""),"sep","");
   const sumOf=(list,j)=>num(list.reduce((a,r)=>a+(+r.c[idx[j]]||0),0));
-  const total=(list,cls)=>tr(h.map((_,j)=>j===0?"TỔNG":j<fixed.length?"":sumOf(list,j)||""),cls,-1);
+  const total=(list,cls)=>tr(h.map((_,j)=>j===0?"合计":j<fixed.length?"":sumOf(list,j)||""),cls,-1);
   const body=(list,base)=>list.forEach((r,i)=>{
     out+=tr(idx.map(j=>r.c[j]),"",base+i);
     if(!list[i+1]||list[i+1].ma!==r.ma) out+=sep();
@@ -160,11 +162,11 @@ function draw(n,names,groups,cols,last,done=[]){
   if(rows.length) out+=total(rows,"tot");
   if(dRows.length){
     if(rows.length) out+=sep();
-    out+=`<tr class="band"><td colspan="${h.length}"><span>ĐÃ LÀM</span></td></tr>`;
+    out+=`<tr class="band"><td colspan="${h.length}"><span>已做</span></td></tr>`;
     body(dRows,rows.length);
     out+=total(dRows,"tot dtot");
   }
-  if(!both.length) out+=`<tr><td colspan="${h.length}">Không có dữ liệu</td></tr>`;
+  if(!both.length) out+=`<tr><td colspan="${h.length}">没有数据</td></tr>`;
   // cột số liệu rộng bằng nhau; cột cố định vừa theo chữ dài nhất
   const chars=j=>Math.max(0,...both.map(r=>String(r.c[idx[j]]).length));
   const sums=both.length?h.map((_,j)=>j<fixed.length?0:Math.max(String(sumOf(rows,j)).length,String(sumOf(dRows,j)).length)):[0];
@@ -197,7 +199,7 @@ function render(){
   closeDetail();
   const t=toks($("q").value);
   const wsList=[...new Set([...lines,...work].map(l=>l.ws))].sort();
-  $("ws").innerHTML=["",...wsList].map(w=>`<button data-ws="${esc(w)}" class="${w===ws?"on":""}">${esc(w||"Tất cả")}</button>`).join("");
+  $("ws").innerHTML=["",...wsList].map(w=>`<button data-ws="${esc(w)}" class="${w===ws?"on":""}">${esc(w||"全部")}</button>`).join("");
   $("strip").hidden=view===2; $("w1").hidden=view!==1; $("w2").hidden=view!==2; $("w3").hidden=view!==3; $("bd").hidden=true;
   [1,2,3].forEach(n=>$("b"+n).className=view===n?"on":"");
   if(view===3) return renderWork(t);
@@ -218,10 +220,10 @@ function render(){
     const done=doneInWs.filter(l=>ds.includes(l.dt)&&(day===ALL||l.dt===day)&&match(l));
     const qcs=[...new Set([...sel,...done].map(l=>l.qc))].sort((a,b)=>qcRank(a)-qcRank(b)||cmp(a,b));
     const byItem=a=>group(a,l=>[l.ws,l.ma],l=>l.qc).sort(byKey);
-    draw(1,["Xưởng","Mã hàng"],byItem(sel),qcs,"Tổng",byItem(done));
+    draw(1,["车间","货号"],byItem(sel),qcs,"合计",byItem(done));
   }else{
     const used=new Set(found.map(l=>l.dt));
-    draw(2,["Xưởng","Mã hàng","Quy cách"],group(found,l=>[l.ws,l.ma,l.qc],l=>l.dt).sort(byKey),dates.filter(d=>used.has(d)),"Cần làm");
+    draw(2,["车间","货号","规格"],group(found,l=>[l.ws,l.ma,l.qc],l=>l.dt).sort(byKey),dates.filter(d=>used.has(d)),"待做");
   }
 }
 
@@ -229,7 +231,7 @@ function render(){
 const localDay=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 function dayTitle(d){
   const today=localDay(new Date()), dmy=`${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}`;
-  return d>today?`Kế hoạch dự kiến ngày ${dmy}`:d===today?"Kế hoạch đang làm":dmy;
+  return d>today?`预计计划 ${dmy}`:d===today?"正在进行的计划":dmy;
 }
 
 function renderWork(t){
@@ -245,8 +247,8 @@ function renderWork(t){
   const page=Math.min(wpage??Math.max(0,Math.floor(days.indexOf(shown)/PER_PAGE)),pages-1);
   const turn=(label,to)=>`<button data-page="${to}"${to<0||to>=pages?" disabled":""}>${label}</button>`;
   $("strip").innerHTML=days.slice(page*PER_PAGE,(page+1)*PER_PAGE).map(d=>`<button data-wd="${esc(d)}" class="${d===today?"now ":""}${d===shown?"on":""}">${esc(dayTitle(d))}</button>`).join("")
-    +(pages>1?turn("◀ Mới hơn",page-1)+turn("Cũ hơn ▶",page+1)+`<span>Trang ${page+1}/${pages}</span>`:"");
-  $("bd").textContent=detail?"Gộp lại":"Xem chi tiết";
+    +(pages>1?turn("◀ 较新",page-1)+turn("较旧 ▶",page+1)+`<span>第 ${page+1}/${pages} 页</span>`:"");
+  $("bd").textContent=detail?"合并":"查看明细";
   $("bd").hidden=!shown;
   document.body.style.paddingBottom=shown?"76px":"4px";   // cuộn hết trang thì nút nổi không che dòng cuối
   drawWork(mine.filter(w=>w.day===shown).sort((a,b)=>cmp(a.ws,b.ws)||cmp(a.ma,b.ma)));
@@ -255,33 +257,33 @@ function renderWork(t){
 function drawWork(list){
   const tb=$("t3");
   D[3]={};
-  if(!list.length){tb.style.width="auto";tb.innerHTML="<tbody><tr><td>Không có dữ liệu</td></tr></tbody>";return}
-  const fixed=["Ngày đơn","Mã hàng"];
+  if(!list.length){tb.style.width="auto";tb.innerHTML="<tbody><tr><td>没有数据</td></tr></tbody>";return}
+  const fixed=["订单日期","货号"];
   const all=list.flatMap(w=>w.parts);
   const qcs=[...new Set(all.map(p=>p.qc))].sort((a,b)=>qcRank(a)-qcRank(b)||cmp(a,b));
-  const head=[...fixed,...qcs,"Tổng","Ghi chú",...(detail?["Invoice"]:[])];
+  const head=[...fixed,...qcs,"合计","备注",...(detail?["发票号"]:[])];
   const sumQ=ps=>num(ps.reduce((a,p)=>a+p.q,0));
   const perQc=ps=>qcs.map(q=>sumQ(ps.filter(p=>p.qc===q))||"");
   const bags=ps=>new Set(ps.filter(p=>p.bag>0).map(p=>p.bag)).size;          // số bao của 1 mã
-  const bagText=ws_=>{const n=ws_.reduce((a,w)=>a+bags(w.parts),0);return n?n+" bao":""};
+  const bagText=ws_=>{const n=ws_.reduce((a,w)=>a+bags(w.parts),0);return n?n+" 包":""};
   const dayCell=dts=>[...new Set(dts)].map(d=>`<span class="nw">${esc(d)}</span>`).join(", ");
 
-  // gộp: mỗi mã 1 dòng; chi tiết: mỗi dòng 1 ngày đơn + 1 invoice (+ 1 bao nếu có)
+  // gộp: mỗi mã 1 dòng; chi tiết: mỗi bao 1 dòng (giống app), các invoice ghi chung 1 ô
   const rowsOf=w=>{
     if(!detail){
       const n=bags(w.parts);
-      return [{parts:w.parts,note:[...(n?[n+" bao"]:[]),...w.notes]}];
+      return [{parts:w.parts,note:[...(n?[n+" 包"]:[]),...w.notes.map(noteZh)]}];
     }
     const m=new Map();
-    w.parts.forEach(p=>{const k=[p.bag,p.dt,p.inv].join("\u0001"); if(!m.has(k)) m.set(k,[]); m.get(k).push(p)});
+    w.parts.forEach(p=>{const k=p.bag; if(!m.has(k)) m.set(k,[]); m.get(k).push(p)});
     const rank=b=>b<0?1e9:b;
     return [...m.values()].sort((a,b)=>rank(a[0].bag)-rank(b[0].bag)).map(ps=>{
       const b=ps[0].bag;
-      return {parts:ps,inv:ps[0].inv,note:[...(b>0?["Bao "+b]:b<0?["Chưa vào bao"]:[]),...w.notes]};
+      return {parts:ps,note:[...(b>0?["第"+b+"包"]:b<0?["未装包"]:[]),...w.notes.map(noteZh)]};
     });
   };
 
-  const cls=j=>j<fixed.length?(j===0?"fx wr":"fx"):head[j]==="Ghi chú"?"wr":"";
+  const cls=j=>j<fixed.length?(j===0?"fx wr":"fx"):head[j]==="备注"||head[j]==="发票号"?"wr":"";
   const row=(v,c)=>`<tr class="${c}">${v.map((x,j)=>`<td class="${cls(j)}">${x}</td>`).join("")}</tr>`;   // v đã esc
   const sep=row(head.map(()=>""),"sep");
   let out="<thead><tr>"+head.map((c,j)=>`<th class="${j<fixed.length?"fx":"num"}">${headHtml(c)}</th>`).join("")+"</tr></thead><tbody>";
@@ -290,22 +292,22 @@ function drawWork(list){
     if(w.ws!==last){                       // dòng tên xưởng + tổng của xưởng
       last=w.ws;
       const mine=list.filter(x=>x.ws===w.ws);
-      out+=`<tr class="band"><td colspan="${head.indexOf("Tổng")}"><span>XƯỞNG: ${esc(w.ws)}</span></td><td>${sumQ(mine.flatMap(x=>x.parts))}</td><td>${bagText(mine)}</td>${detail?"<td></td>":""}</tr>`;
+      out+=`<tr class="band"><td colspan="${head.indexOf("合计")}"><span>车间：${esc(w.ws)}</span></td><td>${sumQ(mine.flatMap(x=>x.parts))}</td><td>${bagText(mine)}</td>${detail?"<td></td>":""}</tr>`;
     }
     rowsOf(w).forEach(r=>out+=row([dayCell(r.parts.map(p=>p.dt)),esc(w.ma),
-      ...perQc(r.parts),sumQ(r.parts),esc(r.note.join(", ")),...(detail?[esc(r.inv)]:[])],""));
+      ...perQc(r.parts),sumQ(r.parts),esc(r.note.join(", ")),...(detail?[dayCell(r.parts.map(p=>p.inv))]:[])],""));
     out+=sep;
   });
-  out+=row(["TỔNG",...fixed.slice(1).map(()=>""),...perQc(all),sumQ(all),bagText(list),...(detail?[""]:[])],"tot");
+  out+=row(["合计",...fixed.slice(1).map(()=>""),...perQc(all),sumQ(all),bagText(list),...(detail?[""]:[])],"tot");
 
   const big=desk.matches, px=big?8:7, pad=big?10:6;
   const longest=a=>Math.max(0,...a.map(s=>s.length));
   const W=big?Math.max(36,String(sumQ(all)).length*7+8):30;
   const widths=head.map(c=>
-    c==="Ngày đơn"?(big?92:42):
-    c==="Mã hàng"?Math.max(38,longest(list.map(w=>w.ma))*px+pad):
-    c==="Invoice"?Math.max(48,longest(all.map(p=>p.inv))*px+pad):
-    c==="Ghi chú"?(big?120:72):W);
+    c==="订单日期"?(big?92:42):
+    c==="货号"?Math.max(38,longest(list.map(w=>w.ma))*px+pad):
+    c==="发票号"?(big?260:150):
+    c==="备注"?(big?120:72):W);
   tb.innerHTML="<colgroup>"+widths.map(w=>`<col style="width:${w}px">`).join("")+"</colgroup>"+out+"</tbody>";
   const sumW=widths.reduce((a,b)=>a+b,0);
   tb.style.width=big?`max(${Math.round(sumW*1.25)}px, 100%)`:sumW+"px";
@@ -326,7 +328,7 @@ function click(n,e){
   const sum=new Map();
   [...list].sort((a,b)=>dates.indexOf(a.dt)-dates.indexOf(b.dt)).forEach(l=>{const k=l.dt+": "+l.inv;sum.set(k,(sum.get(k)||0)+l.q)});
   const p=$("detail");
-  p.innerHTML='<button id="close">Đóng</button>'+[...sum].map(([k,q])=>`<div>${esc(k)}: ${num(q)}</div>`).join("");
+  p.innerHTML='<button id="close">关闭</button>'+[...sum].map(([k,q])=>`<div>${esc(k)}: ${num(q)}</div>`).join("");
   p.hidden=false;
   document.body.style.setProperty("--p",p.offsetHeight+"px");
   document.body.style.paddingBottom=p.offsetHeight+4+"px";
@@ -339,8 +341,8 @@ $("t3").onclick=e=>{const td=e.target.closest("td"); if(td&&!td.parentNode.class
 function openFilter(n,h){
   const j=D[n].head.indexOf(h), p=$("pop"), f=F[n];
   const vals=[...new Set(D[n].all.map(r=>String(r.c[j])))].sort((a,b)=>a.localeCompare(b,"vi",{numeric:true}));
-  p.innerHTML=`<b>Lọc cột ${esc(h)}</b><div class="list">${vals.map(v=>`<label><input type="checkbox" value="${esc(v)}" ${!f[h]||f[h].has(v)?"checked":""}> ${esc(v||"(trống)")}</label>`).join("")}</div>
-    <button id="ok">Áp dụng</button> <button id="none">Bỏ chọn hết</button> <button id="all">Xóa lọc cột</button> <button id="x">Đóng</button>`;
+  p.innerHTML=`<b>筛选列 ${esc(h)}</b><div class="list">${vals.map(v=>`<label><input type="checkbox" value="${esc(v)}" ${!f[h]||f[h].has(v)?"checked":""}> ${esc(v||"(空)")}</label>`).join("")}</div>
+    <button id="ok">应用</button> <button id="none">全部取消</button> <button id="all">清除筛选</button> <button id="x">关闭</button>`;
   p.hidden=false;
   const boxes=()=>[...p.querySelectorAll("input")];
   $("none").onclick=()=>boxes().forEach(b=>b.checked=false);
@@ -366,7 +368,7 @@ $("q").oninput=()=>{wpage=null;render()};
 fetch("data.json?v="+Date.now(),{cache:"no-store"})
   .then(r=>{if(!r.ok) throw Error("HTTP "+r.status);return r.json()})
   .then(load)
-  .catch(e=>$("meta").textContent="Không đọc được data.json: "+e.message);
+  .catch(e=>$("meta").textContent="无法读取 data.json："+e.message);
 </script>
 </body>
 </html>
