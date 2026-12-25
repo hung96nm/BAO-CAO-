@@ -47,8 +47,10 @@ button.done.on{background:#4cc75a}
 button:disabled{color:#999;cursor:default}
 /* Đơn đã làm / kế hoạch */
 .strip span{align-self:center;white-space:nowrap}
-#whead{gap:10px}
-#wtitle{color:#1F4E78;font-size:1.15em}
+button.now{background:#e53935;border-color:#b71c1c;color:#fff}
+button.now.on{background:#c62828;box-shadow:0 0 0 2px #7f0000 inset}
+/* nút Xem chi tiết / Gộp lại: nổi ở góc dưới bên phải */
+#bd{position:fixed;right:18px;bottom:18px;z-index:7;font-size:17px;font-weight:bold;padding:12px 22px;border:0;border-radius:28px;background:#1F4E78;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.35)}
 td.wr{white-space:normal;line-height:1.25}
 .nw{white-space:nowrap}
 #pop{position:fixed;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border:2px solid #1F4E78;padding:8px;width:min(260px,92vw)}
@@ -85,7 +87,7 @@ td.wr{white-space:normal;line-height:1.25}
 <div class="strip" id="strip"></div>
 <div class="wrap" id="w1"><table id="t1"></table></div>
 <div class="wrap" id="w2" hidden><table id="t2"></table></div>
-<div class="bar" id="whead" hidden><b id="wtitle"></b><button id="bd">Xem chi tiết</button></div>
+<button id="bd" hidden>Xem chi tiết</button>
 <div class="wrap" id="w3" hidden><table id="t3"></table></div>
 <div id="meta">Đang tải dữ liệu…</div>
 <div id="pop" hidden></div>
@@ -196,7 +198,7 @@ function render(){
   const t=toks($("q").value);
   const wsList=[...new Set([...lines,...work].map(l=>l.ws))].sort();
   $("ws").innerHTML=["",...wsList].map(w=>`<button data-ws="${esc(w)}" class="${w===ws?"on":""}">${esc(w||"Tất cả")}</button>`).join("");
-  $("strip").hidden=view===2; $("w1").hidden=view!==1; $("w2").hidden=view!==2; $("w3").hidden=view!==3; $("whead").hidden=view!==3;
+  $("strip").hidden=view===2; $("w1").hidden=view!==1; $("w2").hidden=view!==2; $("w3").hidden=view!==3; $("bd").hidden=true;
   [1,2,3].forEach(n=>$("b"+n).className=view===n?"on":"");
   if(view===3) return renderWork(t);
   const inWs=lines.filter(l=>!ws||l.ws===ws);
@@ -242,12 +244,11 @@ function renderWork(t){
   const pages=Math.max(1,Math.ceil(days.length/PER_PAGE));
   const page=Math.min(wpage??Math.max(0,Math.floor(days.indexOf(shown)/PER_PAGE)),pages-1);
   const turn=(label,to)=>`<button data-page="${to}"${to<0||to>=pages?" disabled":""}>${label}</button>`;
-  $("strip").innerHTML=(pages>1?turn("◀ Mới hơn",page-1):"")
-    +days.slice(page*PER_PAGE,(page+1)*PER_PAGE).map(d=>`<button data-wd="${esc(d)}" class="${d===shown?"on":""}">${esc(dayTitle(d))}</button>`).join("")
-    +(pages>1?turn("Cũ hơn ▶",page+1)+`<span>Trang ${page+1}/${pages}</span>`:"");
-  $("wtitle").textContent=shown?dayTitle(shown):"Chưa có kế hoạch";
+  $("strip").innerHTML=days.slice(page*PER_PAGE,(page+1)*PER_PAGE).map(d=>`<button data-wd="${esc(d)}" class="${d===today?"now ":""}${d===shown?"on":""}">${esc(dayTitle(d))}</button>`).join("")
+    +(pages>1?turn("◀ Mới hơn",page-1)+turn("Cũ hơn ▶",page+1)+`<span>Trang ${page+1}/${pages}</span>`:"");
   $("bd").textContent=detail?"Gộp lại":"Xem chi tiết";
   $("bd").hidden=!shown;
+  document.body.style.paddingBottom=shown?"76px":"4px";   // cuộn hết trang thì nút nổi không che dòng cuối
   drawWork(mine.filter(w=>w.day===shown).sort((a,b)=>cmp(a.ws,b.ws)||cmp(a.ma,b.ma)));
 }
 
@@ -255,10 +256,10 @@ function drawWork(list){
   const tb=$("t3");
   D[3]={};
   if(!list.length){tb.style.width="auto";tb.innerHTML="<tbody><tr><td>Không có dữ liệu</td></tr></tbody>";return}
-  const fixed=["Ngày đơn","Mã hàng",...(detail?["Invoice"]:[])];
+  const fixed=["Ngày đơn","Mã hàng"];
   const all=list.flatMap(w=>w.parts);
   const qcs=[...new Set(all.map(p=>p.qc))].sort((a,b)=>qcRank(a)-qcRank(b)||cmp(a,b));
-  const head=[...fixed,...qcs,"Tổng","Ghi chú"];
+  const head=[...fixed,...qcs,"Tổng","Ghi chú",...(detail?["Invoice"]:[])];
   const sumQ=ps=>num(ps.reduce((a,p)=>a+p.q,0));
   const perQc=ps=>qcs.map(q=>sumQ(ps.filter(p=>p.qc===q))||"");
   const bags=ps=>new Set(ps.filter(p=>p.bag>0).map(p=>p.bag)).size;          // số bao của 1 mã
@@ -280,7 +281,7 @@ function drawWork(list){
     });
   };
 
-  const cls=j=>j<fixed.length?(j===0?"fx wr":"fx"):j===head.length-1?"wr":"";
+  const cls=j=>j<fixed.length?(j===0?"fx wr":"fx"):head[j]==="Ghi chú"?"wr":"";
   const row=(v,c)=>`<tr class="${c}">${v.map((x,j)=>`<td class="${cls(j)}">${x}</td>`).join("")}</tr>`;   // v đã esc
   const sep=row(head.map(()=>""),"sep");
   let out="<thead><tr>"+head.map((c,j)=>`<th class="${j<fixed.length?"fx":"num"}">${headHtml(c)}</th>`).join("")+"</tr></thead><tbody>";
@@ -289,13 +290,13 @@ function drawWork(list){
     if(w.ws!==last){                       // dòng tên xưởng + tổng của xưởng
       last=w.ws;
       const mine=list.filter(x=>x.ws===w.ws);
-      out+=`<tr class="band"><td colspan="${head.length-2}"><span>XƯỞNG: ${esc(w.ws)}</span></td><td>${sumQ(mine.flatMap(x=>x.parts))}</td><td>${bagText(mine)}</td></tr>`;
+      out+=`<tr class="band"><td colspan="${head.indexOf("Tổng")}"><span>XƯỞNG: ${esc(w.ws)}</span></td><td>${sumQ(mine.flatMap(x=>x.parts))}</td><td>${bagText(mine)}</td>${detail?"<td></td>":""}</tr>`;
     }
-    rowsOf(w).forEach(r=>out+=row([dayCell(r.parts.map(p=>p.dt)),esc(w.ma),...(detail?[esc(r.inv)]:[]),
-      ...perQc(r.parts),sumQ(r.parts),esc(r.note.join(", "))],""));
+    rowsOf(w).forEach(r=>out+=row([dayCell(r.parts.map(p=>p.dt)),esc(w.ma),
+      ...perQc(r.parts),sumQ(r.parts),esc(r.note.join(", ")),...(detail?[esc(r.inv)]:[])],""));
     out+=sep;
   });
-  out+=row(["TỔNG",...fixed.slice(1).map(()=>""),...perQc(all),sumQ(all),bagText(list)],"tot");
+  out+=row(["TỔNG",...fixed.slice(1).map(()=>""),...perQc(all),sumQ(all),bagText(list),...(detail?[""]:[])],"tot");
 
   const big=desk.matches, px=big?8:7, pad=big?10:6;
   const longest=a=>Math.max(0,...a.map(s=>s.length));
