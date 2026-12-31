@@ -56,6 +56,17 @@ tbody tr td.cell{background:#5ed35e}
 tbody tr td.sel{background:#9cc7ff}
 h4{margin:4px 0 2px;font-size:12px;color:#a35f00}
 @media(max-width:700px){body{padding:2px}th,td{padding:0 1px;white-space:normal;overflow-wrap:anywhere}td[data-v],td.fx{white-space:nowrap;overflow-wrap:normal}}
+/* 历史表：一律单行，太宽就左右滑动 */
+table.hist th,table.hist tbody tr td{white-space:nowrap;overflow-wrap:normal;padding:0 5px;line-height:18px;height:19px}
+table.hist th{height:23px}
+table.hist tbody tr.big td{height:auto;vertical-align:middle}
+table.hist tbody tr.gap td{height:12px}
+table.hist tbody tr.open td{background:#f8bbd0;font-weight:bold;border-top:2px solid #d81b60}
+table.hist tbody tr.sub td{background:#ffe4ef;color:#5a1030;border-bottom-color:#f4a6c4}
+table.hist tbody tr.sub td.fx{border-left:4px solid #d81b60}
+table.hist tbody tr td.line{background:#d9f2d9}
+table.hist tbody tr td.cell{background:#5ed35e}
+table.hist tbody tr td.sel{background:#9cc7ff}
 </style>
 </head>
 <body>
@@ -105,7 +116,7 @@ function history(all,match){
         `<tr class="sub" hidden><td class="fx">↳ ${esc(x[0].dt)}</td>${cells(x,qcs)}<td>${esc(x[0].inv)}</td><td>${dmy(x[0].day)}</td><td style="text-align:left">${bagName(x[0].bag)}</td></tr>`).join("");
       return r;
     }).join("")).join(`<tr class="gap"><td colspan="${n}"></td></tr>`);
-    html+=`<h3>货号 ${esc(g[0].ma)} · ${esc(g[0].ws)}</h3>`+table(["订单日期",...qcs,"合计","发票号","做货日期","备注"],body+`<tr class="gap"><td colspan="${n}"></td></tr><tr><td class="fx">合计</td>${cells(shown,qcs)}<td></td><td></td><td></td></tr>`);
+    html+=`<h3>货号 ${esc(g[0].ma)} · ${esc(g[0].ws)}</h3>`+table(["订单日期",...qcs,"合计","发票号","做货日期","备注"],body+`<tr class="gap"><td colspan="${n}"></td></tr><tr><td class="fx">合计</td>${cells(shown,qcs)}<td></td><td></td><td></td></tr>`).replace("<table>",'<table class="hist">');
   });
   return html;
 }
@@ -145,7 +156,7 @@ function render(){
 
 // 表格比屏幕宽时按屏幕缩小
 function fit(){
-  document.querySelectorAll(".wrap table").forEach(t=>{
+  document.querySelectorAll(".wrap table:not(.hist)").forEach(t=>{
     t.style.zoom=1;const w=t.parentNode.clientWidth;
     if(t.scrollWidth>w)t.style.zoom=Math.max(.6,w/t.scrollWidth);
   });
@@ -197,7 +208,7 @@ function setup(){
     const td=e.target.closest("td[data-v]");if(td)hilite(td);
     const tr=e.target.closest("tr.big");
     if(tr)for(let r=tr.nextElementSibling;r&&r.classList.contains("sub");r=r.nextElementSibling)r.hidden=!r.hidden;
-    if(tr)fit();
+    if(tr)tr.classList.toggle("open");
   };
 }
 fetch("data.json?v="+Date.now(),{cache:"no-store"})
