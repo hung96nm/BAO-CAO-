@@ -136,7 +136,7 @@ function render(){
     fit();
     return;
   }
-  const tabs=uniq(all.map(p=>p.dt)).sort((a,b)=>key(b)-key(a));
+  const tabs=uniq([...all,...todo.filter(p=>p.day&&(!ws||p.ws===ws))].map(p=>p.dt)).sort((a,b)=>key(b)-key(a));
   if(!tabs.includes(tab)){tab=tabs[0]||"";page=0}
   const pages=Math.ceil(tabs.length/5);
   page=Math.max(0,Math.min(page,pages-1));
@@ -146,9 +146,9 @@ function render(){
   const sp=n=>`<tr class="sp"><td colspan="${n}"></td></tr>`;
   const block=(list,isDone)=>{
     if(!list.length)return "";
-    const qcs=specs(list), n=qcs.length+(isDone?3:2), end=isDone?"<td></td>":"";
-    const body=groupBy(list,p=>p.ma).sort((a,b)=>cmp(a[0].ma,b[0].ma)).map(a=>`<tr><td class="fx">${esc(a[0].ma)}</td>${cells(a,qcs)}${isDone?`<td>${uniq(a.map(p=>p.day)).sort().map(dmy).join(" ")}</td>`:""}</tr>`).join(sp(n));
-    return `<h4 style="color:${isDone?"#1c6b41":"#a35f00"}">${isDone?"已做":"未做"}</h4>`+table(["货号",...qcs,"合计",...(isDone?["做货日期"]:[])],body+`<tr><td class="fx">合计</td>${cells(list,qcs)}${end}</tr>`);
+    const qcs=specs(list), n=qcs.length+3, end="<td></td>";
+    const body=groupBy(list,p=>p.ma).sort((a,b)=>cmp(a[0].ma,b[0].ma)).map(a=>`<tr><td class="fx">${esc(a[0].ma)}</td>${cells(a,qcs)}<td>${uniq(a.map(p=>p.day||"")).sort().reverse().map(d=>d?dmy(d):"未排").reverse().join(" ")}</td></tr>`).join(sp(n));
+    return `<h4 style="color:${isDone?"#1c6b41":"#a35f00"}">${isDone?"已做":"未做"}</h4>`+table(["货号",...qcs,"合计",isDone?"做货日期":"预计日期"],body+`<tr><td class="fx">合计</td>${cells(list,qcs)}${end}</tr>`);
   };
   $("main").innerHTML=uniq([...done,...left].map(p=>p.ws)).sort().map(w=>`<h3>${esc(w)}</h3>`+block(done.filter(p=>p.ws===w),true)+block(left.filter(p=>p.ws===w),false)).join("")||"没有数据";
   fit();
@@ -218,6 +218,7 @@ fetch("data.json?v="+Date.now(),{cache:"no-store"})
     const n=new Date(), today=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`;
     ref=+String(d.exported_at||today).slice(5,7);
     todo=(d.rows||[]).flatMap(r=>Object.entries(r.inv||{}).flatMap(([dt,a])=>a.map(([inv,q])=>({ws:r.ws,ma:String(r.ma),qc:String(r.qc),dt,q}))));
+    todo.push(...(d.work||[]).filter(w=>w.day>today).flatMap(w=>(w.parts||[]).map(([dt,inv,qc,q])=>({day:w.day,ws:w.ws,ma:String(w.ma),dt,qc:String(qc),q}))));
     // 只取今天及以前（未来的是计划，不算已做）
     parts=(d.work||[]).filter(w=>w.day<=today).flatMap(w=>(w.parts||[]).map(([dt,inv,qc,q,bag])=>({day:w.day,ws:w.ws,ma:String(w.ma),dt,inv:String(inv),qc:String(qc),q,bag})));
     $("ws").innerHTML=["",...uniq(parts.map(p=>p.ws)).sort()].map(w=>`<button data-ws="${esc(w)}" class="${w?"":"on"}">${esc(w||"全部")}</button>`).join(" ");
