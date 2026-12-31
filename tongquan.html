@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>已做订单汇总</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:8px;background:#f0f2f4;color:#111;font:14px/1.3 "Segoe UI",Roboto,"Microsoft YaHei","PingFang SC",sans-serif}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+button,input{font:inherit;padding:5px 12px;border:1px solid #889;border-radius:4px;background:#fff;color:#111}
+button{cursor:pointer}
+button.on{background:#1f4e78;color:#fff}
+.wrap{overflow:auto;max-height:75vh;background:#fff;border:1px solid #889}
+table{border-collapse:separate;border-spacing:0;min-width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:3px 7px;text-align:center;white-space:nowrap;border-right:1px solid #ccd;border-bottom:1px solid #ccd;background:#fff}
+th{position:sticky;top:0;z-index:2;background:#1f4e78;color:#fff}
+.fx{position:sticky;left:0;z-index:1;font-weight:bold;background:#eef5fc}
+th.fx{z-index:3;background:#1f4e78}
+tbody.m tr{cursor:pointer}
+#tabs button{margin:0 2px 2px 0}
+tfoot td{position:sticky;bottom:0;background:#ddebf7;font-weight:bold}
+tr.g td{border-top:2px solid #456}
+.share{background:#ffd54f;font-weight:bold;padding:0 3px;border-radius:3px}
+#detail{margin-bottom:10px;border:2px solid #1f4e78;padding:8px;background:#fff}
+#detail h2{font-size:17px;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}
+[hidden]{display:none!important}
+p{font-size:12px;color:#556}
+</style>
+</head>
+<body>
+<div class="tools"><b>车间：</b><span id="ws"></span><input id="q" type="search" placeholder="搜索货号" aria-label="搜索货号"></div>
+<div class="tools"><b>订单日期：</b><span id="tabs"></span><a href="index.html">返回订单表</a></div>
+<div id="detail" hidden></div>
+<div class="wrap"><table id="main"><tbody><tr><td>正在加载数据…</td></tr></tbody></table></div>
+<p id="meta"></p>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+const num=n=>Math.round(n*1e6)/1e6||"";
+const sum=a=>a.reduce((s,p)=>s+p.q,0);
+const uniq=a=>[...new Set(a)];
+const cmp=(a,b)=>a<b?-1:a>b?1:0;
+const dmy=d=>d.length>5?d.slice(8,10)+"/"+d.slice(5,7):d;
+let parts=[],ref=1,qo=[],ws="",tab="",sel=null;
+const key=d=>((+d.slice(0,2)-ref+18)%12-6)*100+ +d.slice(3);
+const rank=q=>{const i=qo.indexOf(q);return i<0?999:i};
+const specs=a=>uniq(a.map(p=>p.qc)).sort((x,y)=>rank(x)-rank(y)||cmp(x,y));
+const th=(a,first)=>"<thead><tr>"+a.map((x,i)=>`<th${first&&!i?' class="fx"':""}>${esc(x)}</th>`).join("")+"</tr></thead>";
+
+function render(){
+  const q=$("q").value.trim().toLowerCase();
+  const inWs=parts.filter(p=>!ws||p.ws===ws);
+  const list=inWs.filter(p=>!q||p.ma.toLowerCase().includes(q));
+  // 订单日期标签：只显示已有做货记录的日期
+  const order=(a,b)=>key(a)-key(b);
+  const tabs=uniq(inWs.map(p=>p.dt)).sort(order);
+  if(!tabs.includes(tab))tab=[...inWs].sort((a,b)=>cmp(b.day,a.day)||key(a.dt)-key(b.dt))[0]?.dt||"";
+  $("tabs").innerHTML=tabs.map(d=>`<button data-dt="${esc(d)}" class="${d===tab?"on":""}">${esc(d)}</button>`).join("");
+  const shown=list.filter(p=>p.dt===tab), qcs=specs(shown);
+  const by=new Map();
+  shown.forEach(p=>{const k=p.ma+"|"+p.ws;if(!by.has(k))by.set(k,[]);by.get(k).push(p)});
+  const cells=a=>qcs.map(c=>`<td>${num(sum(a.filter(p=>p.qc===c)))}</td>`).join("")+`<td><b>${num(sum(a))}</b></td>`;
+  $("main").innerHTML=th(["货号",...(ws?[]:["车间"]),...qcs,"合计","已做日期"],true)+'<tbody class="m">'+[...by.values()].sort((a,b)=>cmp(a[0].ma,b[0].ma)||cmp(a[0].ws,b[0].ws)).map(a=>
+    `<tr data-ma="${esc(a[0].ma)}"><td class="fx">${esc(a[0].ma)}</td>${ws?"":`<td>${esc(a[0].ws)}</td>`}${cells(a)}<td style="text-align:left">${uniq(a.map(p=>p.day)).sort().map(dmy).join(" ")}</td></tr>`).join("")
+    +(shown.length?`</tbody><tfoot><tr><td class="fx">合计</td>${ws?"":"<td></td>"}${cells(shown)}<td></td></tr></tfoot>`:`<tr><td colspan="9">此订单日期没有匹配的货号</td></tr></tbody>`);
+  // 输入完整货号时直接打开明细
+  const exact=q&&uniq(list.map(p=>p.ma)).find(m=>m.toLowerCase()===q);
+  detail(exact||sel,inWs);
+}
+
+function detail(ma,inWs){
+  const list=inWs.filter(p=>p.ma===ma), box=$("detail");
+  box.hidden=!list.length;
+  if(!list.length)return;
+  const qcs=specs(list);
+  // 一次做货 = 日期 + 车间；其中每行 = 订单日期 + 发票号
+  const jobs=new Map();
+  list.forEach(p=>{
+    const j=p.day+"|"+p.ws, r=p.dt+"|"+p.inv;
+    if(!jobs.has(j))jobs.set(j,new Map());
+    const m=jobs.get(j); if(!m.has(r))m.set(r,[]); m.get(r).push(p);
+  });
+  const bagsOf=ps=>uniq(ps.map(p=>p.bag).filter(b=>b>0)).sort((a,b)=>a-b);
+  const first=ps=>bagsOf(ps)[0]??1e9;
+  let body="";
+  [...jobs].sort((a,b)=>cmp(b[0],a[0])).forEach(([,m])=>{
+    // 按包号排序，同一包的不同订单日期排在相邻行
+    const rs=[...m.values()].sort((a,b)=>first(a)-first(b)||key(a[0].dt)-key(b[0].dt));
+    const count={}; rs.forEach(ps=>uniq(bagsOf(ps).map(b=>b)).forEach(b=>count[b]=(count[b]||new Set()).add(ps[0].dt)));
+    rs.forEach((ps,i)=>{
+      const note=bagsOf(ps).map(b=>count[b].size>1?`<span class="share">${b}</span>`:b);
+      if(ps.some(p=>p.bag<0))note.push("未装包");
+      body+=`<tr class="${i?"":"g"}"><td class="fx">${esc(ps[0].dt)}</td>${qcs.map(c=>`<td>${num(sum(ps.filter(p=>p.qc===c)))}</td>`).join("")}<td><b>${num(sum(ps))}</b></td><td style="text-align:left">${note.join(" ")}</td><td>${esc(ps[0].inv)}</td><td>${dmy(ps[0].day)}${ws?"":" "+esc(ps[0].ws)}</td></tr>`;
+    });
+  });
+  box.innerHTML=`<h2><span>货号 ${esc(ma)}</span><button id="close">关闭</button></h2><div class="wrap" style="max-height:55vh"><table>${th(["订单日期",...qcs,"合计","备注（包号）","发票号",ws?"做货日期":"做货日期 / 车间"],true)}<tbody>${body}</tbody><tfoot><tr><td class="fx">合计</td>${qcs.map(c=>`<td>${num(sum(list.filter(p=>p.qc===c)))}</td>`).join("")}<td>${num(sum(list))}</td><td></td><td></td><td></td></tr></tfoot></table></div><div style="font-size:12px;margin-top:4px"><span class="share">黄色包号</span> = 同一包含两个或以上订单日期</div>`;
+  $("close").onclick=()=>{sel=null;$("q").value="";render()};
+}
+
+fetch("data.json?v="+Date.now(),{cache:"no-store"})
+  .then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.json()})
+  .then(d=>{
+    qo=d.qc_order||[];
+    const n=new Date(), today=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`;
+    ref=+String(d.exported_at||today).slice(5,7);
+    // 只取今天及以前（未来的是计划，不算已做）
+    parts=(d.work||[]).filter(w=>w.day<=today).flatMap(w=>(w.parts||[]).map(([dt,inv,qc,q,bag])=>({day:w.day,ws:w.ws,ma:String(w.ma),dt,inv:String(inv),qc:String(qc),q,bag})));
+    $("ws").innerHTML=["",...uniq(parts.map(p=>p.ws)).sort()].map(w=>`<button data-ws="${esc(w)}" class="${w?"":"on"}">${esc(w||"全部")}</button>`).join(" ");
+    $("ws").onclick=e=>{const b=e.target.closest("button");if(!b)return;ws=b.dataset.ws;[...$("ws").children].forEach(x=>x.className=x===b?"on":"");render()};
+    $("q").oninput=()=>{sel=null;render()};
+    $("tabs").onclick=e=>{const b=e.target.closest("button");if(b){tab=b.dataset.dt;render()}};
+    $("main").onclick=e=>{const tr=e.target.closest("tr[data-ma]");if(!tr)return;sel=tr.dataset.ma;render();$("detail").scrollIntoView()};
+    $("meta").textContent="数据导出时间："+(d.exported_at||"未知");
+    render();
+  })
+  .catch(e=>$("main").innerHTML=`<tbody><tr><td>无法读取 data.json：${esc(e.message)}</td></tr></tbody>`);
+</script>
+</body>
+</html>
