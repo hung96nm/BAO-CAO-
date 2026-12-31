@@ -11,7 +11,7 @@ body{margin:0;padding:8px;background:#f0f2f4;color:#111;font:14px/1.3 "Segoe UI"
 button,input{font:inherit;padding:5px 12px;border:1px solid #889;border-radius:4px;background:#fff;color:#111}
 button{cursor:pointer}
 button.on{background:#1f4e78;color:#fff}
-.wrap{overflow:auto;max-height:75vh;background:#fff;border:1px solid #889}
+.wrap{overflow:auto;max-height:80vh;background:#fff;border:1px solid #889}
 table{border-collapse:separate;border-spacing:0;min-width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:3px 7px;text-align:center;white-space:nowrap;border-right:1px solid #ccd;border-bottom:1px solid #ccd;background:#fff}
 th{position:sticky;top:0;z-index:2;background:#1f4e78;color:#fff}
@@ -22,6 +22,14 @@ tbody.m tr{cursor:pointer}
 tfoot td{position:sticky;bottom:0;background:#ddebf7;font-weight:bold}
 tr.g td{border-top:2px solid #456}
 .share{background:#ffd54f;font-weight:bold;padding:0 3px;border-radius:3px}
+h3{margin:12px 0 4px;font-size:16px;color:#1f4e78}
+tr.gap td{height:18px;background:#d9dee3}
+tr.big{cursor:pointer}
+tr.big td{background:#fff7dd;height:34px}
+tr.sub td{background:#f6f8fa;font-size:13px;color:#345}
+td.sel,tr.big td.sel{background:#9cc7ff}
+tbody{user-select:none}
+#sumbox{position:fixed;right:12px;bottom:12px;background:#111;color:#fff;padding:8px 14px;border-radius:6px;font-size:16px;z-index:9}
 #detail{margin-bottom:10px;border:2px solid #1f4e78;padding:8px;background:#fff}
 #detail h2{font-size:17px;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}
 [hidden]{display:none!important}
@@ -29,11 +37,11 @@ p{font-size:12px;color:#556}
 </style>
 </head>
 <body>
-<div class="tools"><b>车间：</b><span id="ws"></span><input id="q" type="search" placeholder="搜索货号" aria-label="搜索货号"></div>
-<div class="tools"><b>订单日期：</b><span id="tabs"></span><a href="index.html">返回订单表</a></div>
-<div id="detail" hidden></div>
-<div class="wrap"><table id="main"><tbody><tr><td>正在加载数据…</td></tr></tbody></table></div>
-<p id="meta"></p>
+<div class="tools"><b>车间：</b><span id="ws"></span><input id="q" type="search" placeholder="搜索货号、日期、发票号、规格" aria-label="搜索"><a href="index.html">返回订单表</a></div>
+<div class="tools" id="bar"><b>订单日期：</b><button id="prev">‹ 上一页</button><span id="tabs"></span><button id="next">下一页 ›</button></div>
+<div id="main">正在加载数据…</div>
+<div id="sumbox" hidden></div>
+<p id="meta">按住并拖动数字格可看合计（手机请长按后拖动）。</p>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
@@ -41,63 +49,120 @@ const num=n=>Math.round(n*1e6)/1e6||"";
 const sum=a=>a.reduce((s,p)=>s+p.q,0);
 const uniq=a=>[...new Set(a)];
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
-const dmy=d=>d.length>5?d.slice(8,10)+"/"+d.slice(5,7):d;
-let parts=[],ref=1,qo=[],ws="",tab="",sel=null;
+const dmy=d=>d.slice(8,10)+"/"+d.slice(5,7);
+let parts=[],ref=1,qo=[],ws="",tab="",page=0;
 const key=d=>((+d.slice(0,2)-ref+18)%12-6)*100+ +d.slice(3);
 const rank=q=>{const i=qo.indexOf(q);return i<0?999:i};
 const specs=a=>uniq(a.map(p=>p.qc)).sort((x,y)=>rank(x)-rank(y)||cmp(x,y));
-const th=(a,first)=>"<thead><tr>"+a.map((x,i)=>`<th${first&&!i?' class="fx"':""}>${esc(x)}</th>`).join("")+"</tr></thead>";
+const head=a=>"<thead><tr>"+a.map((x,i)=>`<th${i?"":' class="fx"'}>${esc(x)}</th>`).join("")+"</tr></thead>";
+const cells=(a,qcs)=>qcs.map(c=>sum(a.filter(p=>p.qc===c))).concat(sum(a)).map(v=>`<td data-v="${v}">${num(v)}</td>`).join("");
+const table=(cols,body)=>`<div class="wrap"><table>${head(cols)}<tbody>${body}</tbody></table></div>`;
+function groupBy(a,f){const m=new Map();a.forEach(x=>{const k=f(x);if(!m.has(k))m.set(k,[]);m.get(k).push(x)});return [...m.values()]}
+const bags=a=>uniq(a.map(p=>p.bag)).sort((x,y)=>x-y);
+const bagName=b=>b>0?"包"+b:b<0?"未装包":"";
+
+// 同一次做货中，共用同一包的订单行合并成一组
+function clusters(job){
+  const out=[];
+  groupBy(job,p=>p.dt+"|"+p.inv).forEach(line=>{
+    let c={lines:[line],bags:new Set(line.map(p=>p.bag).filter(b=>b>0))};
+    for(let i=out.length-1;i>=0;i--) if([...out[i].bags].some(b=>c.bags.has(b))){
+      c.lines.unshift(...out[i].lines);out[i].bags.forEach(b=>c.bags.add(b));out.splice(i,1);
+    }
+    out.push(c);
+  });
+  const first=c=>Math.min(1e9,...c.bags);
+  return out.sort((a,b)=>first(a)-first(b));
+}
+
+function history(all,match){
+  const groups=groupBy(all,p=>p.ma+"|"+p.ws).filter(a=>a.some(match)).sort((a,b)=>cmp(a[0].ma,b[0].ma));
+  let html=`<div class="tools"><button id="back">‹ 返回总表</button><span>找到 ${groups.length} 个货号${groups.length>40?"（只显示前40个，请输入更具体的内容）":""}</span></div>`;
+  groups.slice(0,40).forEach(g=>{
+    const jobs=groupBy(g,p=>p.day).sort((a,b)=>cmp(b[0].day,a[0].day)).map(j=>clusters(j).filter(c=>c.lines.some(l=>l.some(match)))).filter(c=>c.length);
+    const shown=jobs.flat().flatMap(c=>c.lines.flat()), qcs=specs(shown), n=qcs.length+5;
+    const body=jobs.map(cs=>cs.map(c=>{
+      const a=c.lines.flat(), many=c.lines.length>1;
+      const stack=f=>c.lines.map(l=>esc(f(l[0]))).join("<br>");
+      const note=bags(a).map(b=>{const mix=b>0&&c.lines.filter(l=>l.some(p=>p.bag===b)).length>1;return bagName(b)+(mix?'<span class="share">合并</span>':"")}).filter(Boolean).join("，");
+      let r=`<tr class="${many?"big":""}"><td class="fx">${stack(p=>p.dt)}${many?" ▾":""}</td>${cells(a,qcs)}<td>${stack(p=>p.inv)}</td><td>${dmy(a[0].day)}</td><td style="text-align:left">${note}</td></tr>`;
+      if(many) r+=groupBy(a,p=>p.bag+"|"+p.dt+"|"+p.inv).sort((x,y)=>x[0].bag-y[0].bag).map(x=>
+        `<tr class="sub" hidden><td class="fx">↳ ${esc(x[0].dt)}</td>${cells(x,qcs)}<td>${esc(x[0].inv)}</td><td>${dmy(x[0].day)}</td><td style="text-align:left">${bagName(x[0].bag)}</td></tr>`).join("");
+      return r;
+    }).join("")).join(`<tr class="gap"><td colspan="${n}"></td></tr>`);
+    html+=`<h3>货号 ${esc(g[0].ma)} · ${esc(g[0].ws)}</h3>`+table(["订单日期",...qcs,"合计","发票号","做货日期","备注"],body+`<tr class="gap"><td colspan="${n}"></td></tr><tr><td class="fx">合计</td>${cells(shown,qcs)}<td></td><td></td><td></td></tr>`);
+  });
+  return html;
+}
 
 function render(){
   const q=$("q").value.trim().toLowerCase();
-  const inWs=parts.filter(p=>!ws||p.ws===ws);
-  const list=inWs.filter(p=>!q||p.ma.toLowerCase().includes(q));
-  // 订单日期标签：只显示已有做货记录的日期
-  const order=(a,b)=>key(a)-key(b);
-  const tabs=uniq(inWs.map(p=>p.dt)).sort(order);
-  if(!tabs.includes(tab))tab=[...inWs].sort((a,b)=>cmp(b.day,a.day)||key(a.dt)-key(b.dt))[0]?.dt||"";
-  $("tabs").innerHTML=tabs.map(d=>`<button data-dt="${esc(d)}" class="${d===tab?"on":""}">${esc(d)}</button>`).join("");
-  const shown=list.filter(p=>p.dt===tab), qcs=specs(shown);
-  const by=new Map();
-  shown.forEach(p=>{const k=p.ma+"|"+p.ws;if(!by.has(k))by.set(k,[]);by.get(k).push(p)});
-  const cells=a=>qcs.map(c=>`<td>${num(sum(a.filter(p=>p.qc===c)))}</td>`).join("")+`<td><b>${num(sum(a))}</b></td>`;
-  $("main").innerHTML=th(["货号",...(ws?[]:["车间"]),...qcs,"合计","已做日期"],true)+'<tbody class="m">'+[...by.values()].sort((a,b)=>cmp(a[0].ma,b[0].ma)||cmp(a[0].ws,b[0].ws)).map(a=>
-    `<tr data-ma="${esc(a[0].ma)}"><td class="fx">${esc(a[0].ma)}</td>${ws?"":`<td>${esc(a[0].ws)}</td>`}${cells(a)}<td style="text-align:left">${uniq(a.map(p=>p.day)).sort().map(dmy).join(" ")}</td></tr>`).join("")
-    +(shown.length?`</tbody><tfoot><tr><td class="fx">合计</td>${ws?"":"<td></td>"}${cells(shown)}<td></td></tr></tfoot>`:`<tr><td colspan="9">此订单日期没有匹配的货号</td></tr></tbody>`);
-  // 输入完整货号时直接打开明细
-  const exact=q&&uniq(list.map(p=>p.ma)).find(m=>m.toLowerCase()===q);
-  detail(exact||sel,inWs);
+  const all=parts.filter(p=>!ws||p.ws===ws);
+  $("sumbox").hidden=true;
+  $("bar").hidden=!!q;
+  if(q){
+    const exact=all.some(p=>p.ma.toLowerCase()===q);
+    const isDate=/^\d{1,2}[-\/]\d{1,2}$/.test(q);
+    const match=p=>exact?p.ma.toLowerCase()===q
+      :isDate?(q.includes("-")?p.dt===q||p.day.slice(5)===q:dmy(p.day)===q)
+      :[p.ma,p.inv,p.qc,p.ws,p.day].some(v=>v.toLowerCase().includes(q));
+    $("main").innerHTML=history(all,match);
+    return;
+  }
+  const tabs=uniq(all.map(p=>p.dt)).sort((a,b)=>key(b)-key(a));
+  if(!tabs.includes(tab)){tab=tabs[0]||"";page=0}
+  const pages=Math.ceil(tabs.length/5);
+  page=Math.max(0,Math.min(page,pages-1));
+  $("tabs").innerHTML=tabs.slice(page*5,page*5+5).map(d=>`<button data-dt="${esc(d)}" class="${d===tab?"on":""}">${esc(d)}</button>`).join(" ");
+  $("prev").disabled=page===0; $("next").disabled=page>=pages-1;
+  $("main").innerHTML=groupBy(all.filter(p=>p.dt===tab),p=>p.ws).sort((a,b)=>cmp(a[0].ws,b[0].ws)).map(w=>{
+    const qcs=specs(w);
+    const body=groupBy(w,p=>p.ma).sort((a,b)=>cmp(a[0].ma,b[0].ma)).map(a=>`<tr><td class="fx"><button data-ma="${esc(a[0].ma)}">${esc(a[0].ma)}</button></td>${cells(a,qcs)}<td style="text-align:left">${uniq(a.map(p=>p.day)).sort().map(dmy).join(" ")}</td></tr>`).join("");
+    return `<h3>${esc(w[0].ws)}</h3>`+table(["货号",...qcs,"合计","做货日期"],body+`<tr><td class="fx">合计</td>${cells(w,qcs)}<td></td></tr>`);
+  }).join("")||"没有数据";
 }
 
-function detail(ma,inWs){
-  const list=inWs.filter(p=>p.ma===ma), box=$("detail");
-  box.hidden=!list.length;
-  if(!list.length)return;
-  const qcs=specs(list);
-  // 一次做货 = 日期 + 车间；其中每行 = 订单日期 + 发票号
-  const jobs=new Map();
-  list.forEach(p=>{
-    const j=p.day+"|"+p.ws, r=p.dt+"|"+p.inv;
-    if(!jobs.has(j))jobs.set(j,new Map());
-    const m=jobs.get(j); if(!m.has(r))m.set(r,[]); m.get(r).push(p);
-  });
-  const bagsOf=ps=>uniq(ps.map(p=>p.bag).filter(b=>b>0)).sort((a,b)=>a-b);
-  const first=ps=>bagsOf(ps)[0]??1e9;
-  let body="";
-  [...jobs].sort((a,b)=>cmp(b[0],a[0])).forEach(([,m])=>{
-    // 按包号排序，同一包的不同订单日期排在相邻行
-    const rs=[...m.values()].sort((a,b)=>first(a)-first(b)||key(a[0].dt)-key(b[0].dt));
-    const count={}; rs.forEach(ps=>uniq(bagsOf(ps).map(b=>b)).forEach(b=>count[b]=(count[b]||new Set()).add(ps[0].dt)));
-    rs.forEach((ps,i)=>{
-      const note=bagsOf(ps).map(b=>count[b].size>1?`<span class="share">${b}</span>`:b);
-      if(ps.some(p=>p.bag<0))note.push("未装包");
-      body+=`<tr class="${i?"":"g"}"><td class="fx">${esc(ps[0].dt)}</td>${qcs.map(c=>`<td>${num(sum(ps.filter(p=>p.qc===c)))}</td>`).join("")}<td><b>${num(sum(ps))}</b></td><td style="text-align:left">${note.join(" ")}</td><td>${esc(ps[0].inv)}</td><td>${dmy(ps[0].day)}${ws?"":" "+esc(ps[0].ws)}</td></tr>`;
+// 按住拖动求和
+let start=null,drag=false,moved=false,timer;
+const pos=td=>[td.parentNode.sectionRowIndex,td.cellIndex];
+function select(end){
+  const tbody=start.closest("tbody"),a=pos(start),b=pos(end);
+  if(end.closest("tbody")!==tbody)return;
+  document.querySelectorAll("td.sel").forEach(x=>x.classList.remove("sel"));
+  let total=0,n=0;
+  [...tbody.rows].forEach((r,i)=>{
+    if(r.hidden||i<Math.min(a[0],b[0])||i>Math.max(a[0],b[0]))return;
+    [...r.cells].forEach((c,j)=>{
+      if(j<Math.min(a[1],b[1])||j>Math.max(a[1],b[1])||c.dataset.v===undefined)return;
+      c.classList.add("sel"); if(+c.dataset.v){total+=+c.dataset.v;n++}
     });
   });
-  box.innerHTML=`<h2><span>货号 ${esc(ma)}</span><button id="close">关闭</button></h2><div class="wrap" style="max-height:55vh"><table>${th(["订单日期",...qcs,"合计","备注（包号）","发票号",ws?"做货日期":"做货日期 / 车间"],true)}<tbody>${body}</tbody><tfoot><tr><td class="fx">合计</td>${qcs.map(c=>`<td>${num(sum(list.filter(p=>p.qc===c)))}</td>`).join("")}<td>${num(sum(list))}</td><td></td><td></td><td></td></tr></tfoot></table></div><div style="font-size:12px;margin-top:4px"><span class="share">黄色包号</span> = 同一包含两个或以上订单日期</div>`;
-  $("close").onclick=()=>{sel=null;$("q").value="";render()};
+  $("sumbox").hidden=false; $("sumbox").textContent=`合计 ${num(total)||0}（${n} 格）`;
 }
-
+const cellAt=e=>{const t=document.elementFromPoint(e.clientX,e.clientY);return t&&t.closest("td[data-v]")};
+function setup(){
+  const m=$("main");
+  m.onpointerdown=e=>{
+    const td=e.target.closest("td[data-v]");moved=false;drag=false;
+    document.querySelectorAll("td.sel").forEach(x=>x.classList.remove("sel"));$("sumbox").hidden=true;
+    if(!td)return; start=td;
+    if(e.pointerType==="mouse")drag=true;
+    else timer=setTimeout(()=>{drag=moved=true;select(td)},400);
+  };
+  m.onpointermove=e=>{if(!drag){clearTimeout(timer);return}const td=cellAt(e);if(td&&(td!==start||moved)){moved=true;select(td)}};
+  m.addEventListener("touchmove",e=>{if(drag){e.preventDefault();const td=cellAt(e.touches[0]);if(td)select(td)}else clearTimeout(timer)},{passive:false});
+  m.addEventListener("contextmenu",e=>{if(e.target.closest("td[data-v]"))e.preventDefault()});
+  const stop=()=>{clearTimeout(timer);drag=false};
+  window.addEventListener("pointerup",stop);window.addEventListener("touchend",stop);window.addEventListener("pointercancel",()=>clearTimeout(timer));
+  m.onclick=e=>{
+    if(moved){moved=false;return}
+    const b=e.target.closest("button");
+    if(b&&b.dataset.ma){$("q").value=b.dataset.ma;render();window.scrollTo(0,0);return}
+    if(b&&b.id==="back"){$("q").value="";render();return}
+    const tr=e.target.closest("tr.big");
+    if(tr)for(let r=tr.nextElementSibling;r&&r.classList.contains("sub");r=r.nextElementSibling)r.hidden=!r.hidden;
+  };
+}
 fetch("data.json?v="+Date.now(),{cache:"no-store"})
   .then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.json()})
   .then(d=>{
@@ -107,14 +172,16 @@ fetch("data.json?v="+Date.now(),{cache:"no-store"})
     // 只取今天及以前（未来的是计划，不算已做）
     parts=(d.work||[]).filter(w=>w.day<=today).flatMap(w=>(w.parts||[]).map(([dt,inv,qc,q,bag])=>({day:w.day,ws:w.ws,ma:String(w.ma),dt,inv:String(inv),qc:String(qc),q,bag})));
     $("ws").innerHTML=["",...uniq(parts.map(p=>p.ws)).sort()].map(w=>`<button data-ws="${esc(w)}" class="${w?"":"on"}">${esc(w||"全部")}</button>`).join(" ");
-    $("ws").onclick=e=>{const b=e.target.closest("button");if(!b)return;ws=b.dataset.ws;[...$("ws").children].forEach(x=>x.className=x===b?"on":"");render()};
-    $("q").oninput=()=>{sel=null;render()};
+    $("ws").onclick=e=>{const b=e.target.closest("button");if(!b)return;ws=b.dataset.ws;[...$("ws").children].forEach(x=>x.className=x===b?"on":"");page=0;tab="";render()};
+    $("q").oninput=render;
+    $("prev").onclick=()=>{page--;render()};
+    $("next").onclick=()=>{page++;render()};
+    setup();
     $("tabs").onclick=e=>{const b=e.target.closest("button");if(b){tab=b.dataset.dt;render()}};
-    $("main").onclick=e=>{const tr=e.target.closest("tr[data-ma]");if(!tr)return;sel=tr.dataset.ma;render();$("detail").scrollIntoView()};
-    $("meta").textContent="数据导出时间："+(d.exported_at||"未知");
+    $("meta").textContent="按住并拖动数字格可看合计（手机请长按后拖动）。数据导出时间："+(d.exported_at||"未知");
     render();
   })
-  .catch(e=>$("main").innerHTML=`<tbody><tr><td>无法读取 data.json：${esc(e.message)}</td></tr></tbody>`);
+  .catch(e=>$("main").innerHTML="无法读取 data.json："+esc(e.message));
 </script>
 </body>
 </html>
