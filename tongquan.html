@@ -34,11 +34,25 @@ tbody{user-select:none}
 #detail h2{font-size:17px;margin:0 0 6px;display:flex;justify-content:space-between;gap:8px}
 [hidden]{display:none!important}
 p{font-size:12px;color:#556}
+body{padding:4px;font:12px/1.2 "Segoe UI",Roboto,Arial,"Microsoft YaHei","PingFang SC",sans-serif}
+.tools{gap:3px;margin-bottom:3px}
+button,input{padding:2px 8px}
+table{min-width:0}
+th,td{height:19px;padding:0 4px}
+th{font-size:10px;padding:1px 3px;height:23px}
+h3{margin:8px 0 2px;font-size:13px}
+#bar{flex-wrap:nowrap}
+#tabs{display:flex;gap:3px;flex:1;min-width:0;overflow-x:auto;white-space:nowrap}
+#bar button{white-space:nowrap;padding:2px 6px}
+tr.sp td{height:7px;padding:0;background:#dfe4e8;border-right:0}
+tr.gap td{height:12px}
+tr.big td{height:22px}
+@media(max-width:700px){body{font-size:11px}th,td{padding:0 2px}th{font-size:9px}}
 </style>
 </head>
 <body>
-<div class="tools"><b>车间：</b><span id="ws"></span><input id="q" type="search" placeholder="搜索货号、日期、发票号、规格" aria-label="搜索"><a href="index.html">返回订单表</a></div>
-<div class="tools" id="bar"><b>订单日期：</b><button id="prev">‹ 上一页</button><span id="tabs"></span><button id="next">下一页 ›</button></div>
+<div class="tools"><b>车间：</b><span id="ws"></span><input id="q" type="search" placeholder="搜索货号、日期、发票号、规格" aria-label="搜索"></div>
+<div class="tools" id="bar"><span id="tabs"></span><button id="prev">‹ 上页</button><button id="next">下页 ›</button></div>
 <div id="main">正在加载数据…</div>
 <div id="sumbox" hidden></div>
 <p id="meta">按住并拖动数字格可看合计（手机请长按后拖动）。</p>
@@ -61,18 +75,11 @@ function groupBy(a,f){const m=new Map();a.forEach(x=>{const k=f(x);if(!m.has(k))
 const bags=a=>uniq(a.map(p=>p.bag)).sort((x,y)=>x-y);
 const bagName=b=>b>0?"包"+b:b<0?"未装包":"";
 
-// 同一次做货中，共用同一包的订单行合并成一组
+// 一包一行；同一包含多个订单日期或发票号时合成一行，可展开
 function clusters(job){
-  const out=[];
-  groupBy(job,p=>p.dt+"|"+p.inv).forEach(line=>{
-    let c={lines:[line],bags:new Set(line.map(p=>p.bag).filter(b=>b>0))};
-    for(let i=out.length-1;i>=0;i--) if([...out[i].bags].some(b=>c.bags.has(b))){
-      c.lines.unshift(...out[i].lines);out[i].bags.forEach(b=>c.bags.add(b));out.splice(i,1);
-    }
-    out.push(c);
-  });
-  const first=c=>Math.min(1e9,...c.bags);
-  return out.sort((a,b)=>first(a)-first(b));
+  return groupBy(job,p=>p.bag>0?"b"+p.bag:"l"+p.dt+"|"+p.inv)
+    .map(a=>({lines:groupBy(a,p=>p.dt+"|"+p.inv),bag:a[0].bag>0?a[0].bag:1e9}))
+    .sort((x,y)=>x.bag-y.bag);
 }
 
 function history(all,match){
@@ -86,7 +93,7 @@ function history(all,match){
       const stack=f=>c.lines.map(l=>esc(f(l[0]))).join("<br>");
       const note=bags(a).map(b=>{const mix=b>0&&c.lines.filter(l=>l.some(p=>p.bag===b)).length>1;return bagName(b)+(mix?'<span class="share">合并</span>':"")}).filter(Boolean).join("，");
       let r=`<tr class="${many?"big":""}"><td class="fx">${stack(p=>p.dt)}${many?" ▾":""}</td>${cells(a,qcs)}<td>${stack(p=>p.inv)}</td><td>${dmy(a[0].day)}</td><td style="text-align:left">${note}</td></tr>`;
-      if(many) r+=groupBy(a,p=>p.bag+"|"+p.dt+"|"+p.inv).sort((x,y)=>x[0].bag-y[0].bag).map(x=>
+      if(many) r+=c.lines.map(x=>
         `<tr class="sub" hidden><td class="fx">↳ ${esc(x[0].dt)}</td>${cells(x,qcs)}<td>${esc(x[0].inv)}</td><td>${dmy(x[0].day)}</td><td style="text-align:left">${bagName(x[0].bag)}</td></tr>`).join("");
       return r;
     }).join("")).join(`<tr class="gap"><td colspan="${n}"></td></tr>`);
@@ -117,7 +124,7 @@ function render(){
   $("prev").disabled=page===0; $("next").disabled=page>=pages-1;
   $("main").innerHTML=groupBy(all.filter(p=>p.dt===tab),p=>p.ws).sort((a,b)=>cmp(a[0].ws,b[0].ws)).map(w=>{
     const qcs=specs(w);
-    const body=groupBy(w,p=>p.ma).sort((a,b)=>cmp(a[0].ma,b[0].ma)).map(a=>`<tr><td class="fx"><button data-ma="${esc(a[0].ma)}">${esc(a[0].ma)}</button></td>${cells(a,qcs)}<td style="text-align:left">${uniq(a.map(p=>p.day)).sort().map(dmy).join(" ")}</td></tr>`).join("");
+    const body=groupBy(w,p=>p.ma).sort((a,b)=>cmp(a[0].ma,b[0].ma)).map(a=>`<tr><td class="fx">${esc(a[0].ma)}</td>${cells(a,qcs)}<td style="text-align:left">${uniq(a.map(p=>p.day)).sort().map(dmy).join(" ")}</td></tr>`).join(`<tr class="sp"><td colspan="${qcs.length+3}"></td></tr>`);
     return `<h3>${esc(w[0].ws)}</h3>`+table(["货号",...qcs,"合计","做货日期"],body+`<tr><td class="fx">合计</td>${cells(w,qcs)}<td></td></tr>`);
   }).join("")||"没有数据";
 }
@@ -157,7 +164,6 @@ function setup(){
   m.onclick=e=>{
     if(moved){moved=false;return}
     const b=e.target.closest("button");
-    if(b&&b.dataset.ma){$("q").value=b.dataset.ma;render();window.scrollTo(0,0);return}
     if(b&&b.id==="back"){$("q").value="";render();return}
     const tr=e.target.closest("tr.big");
     if(tr)for(let r=tr.nextElementSibling;r&&r.classList.contains("sub");r=r.nextElementSibling)r.hidden=!r.hidden;
